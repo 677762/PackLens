@@ -16,14 +16,14 @@ const dst=tools||test?mkdtempSync(join(resolve(scratch),'PackLens-QA-')):resolve
 const exe=join(dst,'PackLens.exe');
 const opts=['/nologo','/optimize+','/target:winexe','/platform:x64','/codepage:65001','/out:'+exe,
   '/win32icon:windows/PackLens.ico','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
-  '/r:System.Web.Extensions.dll','/r:System.IO.Compression.dll','/resource:dist/index.html,index.html','/resource:vendor/native7z/7z.dll,7z.dll',
+  '/r:System.Web.Extensions.dll','/r:System.IO.Compression.dll','/resource:windows/pictures.py,pictures.py','/resource:dist/index.html,index.html','/resource:vendor/native7z/7z.dll,7z.dll',
   '/resource:vendor/webview2/WebView2Loader.dll,WebView2Loader.dll'];
 for(const name of ['Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll']){
   opts.push('/r:vendor/webview2/'+name,'/resource:vendor/webview2/'+name+','+name);
 }
 if(qa)opts.push('/define:QA',tools?'/resource:windows/tools-qa.js,qa.js':'/resource:windows/qa.js,qa.js');
 execFileSync(join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
-  [...opts,'windows/App.cs','windows/FileTools.cs','windows/Output.cs','windows/Storage.cs','windows/Seven.cs','windows/Unpack.cs'].map(s=>s[0]==='/'?'/'+s.slice(1).replaceAll('/','\\'):s.replaceAll('/','\\')),{cwd:root,stdio:'inherit',windowsHide:true});
+  [...opts,'windows/App.cs','windows/Pictures.cs','windows/FileTools.cs','windows/Output.cs','windows/Storage.cs','windows/Seven.cs','windows/Unpack.cs'].map(s=>s[0]==='/'?'/'+s.slice(1).replaceAll('/','\\'):s.replaceAll('/','\\')),{cwd:root,stdio:'inherit',windowsHide:true});
 console.log(exe,statSync(exe).size,'bytes');
 if(test){
   const outputTest=join(dst,'OutputTests.exe');
@@ -108,6 +108,8 @@ if(tools){
     assert.deepEqual(Buffer.from(await zip.read(0)),input);
   }
   assert.ok(!readdirSync(join(dst,'qa-output'),{recursive:true}).some(f=>f.endsWith('.partial')));
+  assert.equal(out('动图.gif').subarray(0,6).toString(),'GIF89a');
+  assert.deepEqual(out('动图.gif'),out('动图 (2).gif'));
   assert.deepEqual(out('trial.v1.bin'),input);
   assert.deepEqual(out('拖放.png').subarray(-input.length),input);
   const mixed=await inspect(new Blob([out('合并.png')]));
@@ -122,6 +124,16 @@ if(tools){
       assert.equal(a.carrier,type);assert.deepEqual(Buffer.from(await a.blob.arrayBuffer()),zip);
     }
   }
+  for(const file of ['相册 A.png','相册 A.jpg','相册 B.png','相册 B.jpg','动图.png','动图 (2).png']){
+    const data=out(file);
+    assert.deepEqual([...data.subarray(0,2)],file.endsWith('.png')?[137,80]:[255,216]);
+  }
+  assert.deepEqual(out('动图.png'),out('动图 (2).png'));
+  assert.equal(out('动图.mp4').subarray(4,8).toString(),'ftyp');
+  assert.deepEqual(out('动图.mp4'),out('动图 (2).mp4'));
+  console.log('PASS desktop MP4 to GIF, clip validation, preview and conflict numbering');
+  console.log('PASS desktop GIF to MP4, 3 cycles, playable preview and conflict numbering');
+  console.log('PASS original and second image, batch 2 x 2 and collision copies');
   console.log('PASS six outputs per batch, fresh ZIP, reuse, replacement, five byte-identical restores each');
   console.log('PASS tools: make, restore, direct extraction, copies, conflicts, rename, rewrap, byte identity');
 }

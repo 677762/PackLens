@@ -1,6 +1,18 @@
-# PackLens 0.7.0 开发交接
+# PackLens 0.11.0 开发交接
 
-先读 [使用说明](README.md)、[架构与格式边界](docs/architecture.md) 和 [实测报告](docs/TEST_REPORT-v0.7.0.md)。离线 HTML 与 Windows x64 桌面版共用同一套页面。发行附件里的完整源码包带有 dist，使用 Git 克隆时需要自行构建。
+先读 [使用说明](README.md)、[架构与格式边界](docs/architecture.md) 和 [实测报告](docs/TEST_REPORT-v0.11.0.md)。离线 HTML 与 Windows x64 桌面版共用同一套页面。发行附件里的完整源码包带有 dist，使用 Git 克隆时需要自行构建。
+
+## 动图转换测试
+
+MP4 转 GIF 使用原生视频播放接口与本地 JavaScript 编码器。tests/gif.test.mjs 检查采样、时间、尺寸、循环与输出结构。scripts/smoke-pictures.mjs 测试助手跳转、起止时间、逐项设置以及附带压缩包的输入。Windows 的 --tools 会从测试目录回读刚导出的 MP4，截取为 GIF 并检查重名保护。生产版本不包含测试文件选择入口。
+
+运行 Node.js 测试可检查 GIF 延迟、MP4 样本表和视频尺寸处理。scripts/smoke-pictures.mjs 检查从助手进入、离线播放和下载。Windows 的 --tools 还检查原生写入及重名保护。动图转视频依赖浏览器内核的 WebCodecs 和 H.264 编码能力，独立于静态图片扩展组件。
+
+## 可选的图片组件
+
+无需安装组件即可使用浏览器和桌面版的基础图片转换。此版可使用系统 Program Files 中的 64 位 Python 3.13 和本机的 Pillow 13。启用 HEIC 还需要兼容的 pillow-heif 1.9.0 及 HEVC 编码器。组件单独安装，不包含在 EXE、源码包或便携 ZIP 中。可将 pillow-heif 安装到用户本地应用数据目录下的 PackLens/codecs/heif-1.9.0-cp313，加载过程不执行 .pth 文件。编辑器及命令行工具的虚拟环境不会自动成为桌面版的运行环境。组件不可用时自动使用基础版。
+
+运行 python -B tests/pictures.py 可验证可用编码器、旋转和隐私设置。运行 node scripts/smoke-pictures.mjs 加上临时目录可检查离线浏览器界面。Windows 的 --tools 测试含批量转换、动图确认和同名副本检查。
 
 ## 构建
 
@@ -12,7 +24,7 @@ npm run build
 npm run windows
 ~~~
 
-- src/ui/modules.js 负责注册模块与转交文件或一批制作结果。添加模块的接口见 [架构说明](docs/architecture.md)。src/ui/make.js、rename.js 分别处理打包和改名。src/export/create.js 处理文件名、路径和原包识别。src/export/covers.js 定义封面格式和完整边界检查。内置封面使用 scripts/fixtures.mjs 的宝箱图和 src/ui/covers 下预先转换的四份媒体文件。
+- src/ui/modules.js 负责注册模块与转交文件或一批制作结果。添加模块的接口见 [架构说明](docs/architecture.md)。src/ui/checks.js 提供助手和校验页，src/core/diagnose.js、verify.js 处理识别和内容校验。src/ui/make.js、rename.js 分别处理打包和改名。src/export/create.js 处理文件名、路径和原包识别。src/export/covers.js 定义封面格式和完整边界检查。内置封面使用 scripts/fixtures.mjs 的宝箱图和 src/ui/covers 下预先转换的四份媒体文件。
 - windows/FileTools.cs 使用 System.IO.Compression 写入带独立偏移的 ZIP，并限制改名目标。真实磁盘文件与已登记文件可混合传入。测试版的 windows/tools-qa.js 仅在独立目录里操作脚本创建的样本。
 - src/restore 处理候选定位、结构校验与还原队列。src/volumes 负责卷名分组及多盘 ZIP 的转换。
 - src/core、src/formats、src/engine 提供受限的资源读取会话，src/export 负责提取，src/viewers 与 src/ui 负责预览和操作。

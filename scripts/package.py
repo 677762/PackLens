@@ -21,7 +21,14 @@ MODULE_FILES = {"src/ui/modules.js", "src/ui/rename.js", "src/ui/make.js", "src/
                 "scripts/smoke-tools.mjs", "docs/TEST_REPORT-v0.6.0.md", "docs/create-v0.6.0.png",
                 "src/export/covers.js", "src/ui/covers/chest.jpg", "src/ui/covers/chest.webp",
                 "src/ui/covers/chest.gif", "src/ui/covers/chest.mp4",
-                "docs/TEST_REPORT-v0.7.0.md", "docs/create-v0.7.0.png"}
+                "docs/TEST_REPORT-v0.7.0.md", "docs/create-v0.7.0.png",
+                "src/core/diagnose.js", "src/core/verify.js", "src/ui/checks.js", "tests/review.test.mjs",
+                "docs/TEST_REPORT-v0.8.0.md", "docs/verify-v0.8.0.png",
+                "src/core/pictures.js", "src/ui/convert.js", "windows/Pictures.cs", "windows/pictures.py",
+                "scripts/smoke-pictures.mjs", "tests/pictures.py", "tests/pictures.test.mjs",
+                "docs/TEST_REPORT-v0.9.0.md", "src/export/animation.js", "tests/animation.test.mjs",
+                "docs/TEST_REPORT-v0.10.0.md", "src/export/clip.js", "src/export/gif.js",
+                "src/ui/clips.js", "tests/gif.test.mjs", "docs/TEST_REPORT-v0.11.0.md"}
 
 
 def require(ok, message):

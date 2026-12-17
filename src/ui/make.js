@@ -2,7 +2,8 @@ import { $, node, icon, bytes, category } from './explorer.js';
 import { check } from '../core/bytes.js';
 import { planFiles, stem, packName, packStem, inputProfile, fitsBrowser, browserPackage } from '../export/create.js';
 import { coverTypes, coverType, coverBytes, withCover } from '../export/covers.js';
-import { writeTool, desktop, canWrite, choose } from './platform.js';
+import { verifyOutputs, webReference } from '../core/verify.js';
+import { writeTool, desktop, canWrite, choose, nativeUnpack } from './platform.js';
 import { saveToDirectory } from '../restore/queue.js';
 import { downloadFile } from '../export/download.js';
 
@@ -81,10 +82,13 @@ export function makeModule({run,progress,status,send,refresh}){
     $('makeGo').hidden=!finished||!results.some(r=>r.file);
     $('makeSaveAll').hidden=!finished||desktop||!canWrite||results.length<2;
     $('planFiles').replaceChildren();
-    for(const {name,file,description} of results){
+    for(const {name,file,description,check} of results){
       const row=node('div'),filename=node('span',name),info=node('small',description||'');
       filename.title=name;info.title=description||'';
-      if(finished)info.className='done';
+      if(check){
+        info.textContent=check.text;info.title=check.detail;info.dataset.state=check.state;
+        if(check.state!=='pass')info.textContent+=' · '+check.detail;
+      }
       row.append(icon('file'),filename,info);
       if(finished&&!desktop){
         const save=node('button','下载','plain');save.title='下载 '+name;
@@ -94,7 +98,7 @@ export function makeModule({run,progress,status,send,refresh}){
     }
   }
   function update(){
-    created=[];plan([]);
+    created=[];plan([]);$('checkSummary').hidden=true;
     const picked=selected(),count=picked.length,raw=reuse(),ready=items.length>0;
     const possible=desktop||raw||fitsBrowser(items);
     $('reuseRow').hidden=!profile.ext;
@@ -166,11 +170,17 @@ export function makeModule({run,progress,status,send,refresh}){
     catch(e){note(e.message,true);throw e;}
   }
   async function build(signal){
+    const summary=$('checkSummary'),compare=$('autoVerify').checked;
+    let saved=false;
+    function report(text,level=''){
+      summary.hidden=false;summary.textContent=text;summary.dataset.state=level;
+      plan(created,true);
+    }
     try{
       const picked=selected(),names=picked.map(nameFor),raw=reuse(),start=raw&&profile.start||0,total=size()-start;
       check(items.length&&names.length,'LIMIT','请添加文件并勾选输出格式。');
       const tick=n=>progress('制作 '+names.length+' 个文件 · '+bytes(n)+' / '+bytes(total),n/Math.max(total,1));
-      created=[];note('正在处理，请稍候…');tick(0);
+      update();note('正在处理，请稍候…');tick(0);
       if(raw){
         const current=await inputProfile(items,signal);
         check(current.ext===profile.ext&&current.start===profile.start,'FORMAT','原包已变化，请重新添加。');
@@ -178,7 +188,7 @@ export function makeModule({run,progress,status,send,refresh}){
       signal.throwIfAborted();
       if(desktop){
         created=await writeTool('packageFiles',items,{names,members:items.map(i=>i.path),
-          covers:picked.map(dataFor),format:raw?profile.ext:null,start},signal,tick);
+          covers:picked.map(dataFor),format:raw?profile.ext:null,start,compare},signal,tick);
       }else{
         const archive=start?items[0].file.slice(start):await browserPackage(items,null,raw,signal,tick);
         signal.throwIfAborted();
@@ -186,13 +196,46 @@ export function makeModule({run,progress,status,send,refresh}){
           const data=dataFor(t),blob=withCover(data?decode(data):null,archive);
           return {name:names[i],file:new File([blob],names[i],{type:blob.type})};
         });
-        if(created.length===1)downloadFile({name:created[0].name,blob:created[0].file});
       }
-      plan(created.map(r=>({...r,description:r.file?bytes(r.file.size):'已保存'})),true);
+      saved=true;
+      for(const r of created)r.description=r.file?bytes(r.file.size):'已保存';
+      if(compare){
+        for(const [i,r] of created.entries()){
+          const cover=dataFor(picked[i]);r.cover=cover?decode(cover):null;
+        }
+        note('正在逐份校验，可随时取消。');
+        report('正在核对源文件与成品…');
+        const hashes=desktop?created.find(r=>r.hashes)?.hashes:
+          await webReference(items,raw?items[0].file.slice(start):null,signal);
+        let done=0;
+        const passed=await verifyOutputs(created,{items,raw:raw&&profile.ext,hashes,signal,native:desktop?nativeUnpack:null,
+          progress:(i,p)=>{
+            const fraction=p.fraction??(p.total?p.bytes/p.total:p.count?p.files/p.count:0);
+            progress('校验 '+(i+1)+' / '+names.length+' · '+created[i].name,(i+fraction)/names.length);
+          },
+          update:()=>report('已校验 '+(++done)+' / '+names.length)
+        });
+        const failed=created.filter(r=>r.check?.state==='fail').length;
+        const skipped=names.length-passed-failed;
+        report('校验通过 '+passed+' / '+names.length+(failed?' · 失败 '+failed:'')+(skipped?' · 未完整校验 '+skipped:''),
+          failed?'fail':skipped?'skip':'pass');
+      }else report('本次未启用自动校验。','skip');
+      if(!desktop&&created.length===1&&created[0].check?.state!=='fail')
+        downloadFile({name:created[0].name,blob:created[0].file});
       note(!desktop?(created.length>1&&canWrite?'点击「保存全部」选择目录，或逐个下载。':'可在结果中逐个下载。'):created.every(r=>r.file)?
         '可转到解压分析，核对全部输出。':'请重新拖入未能自动读取的文件。');
-      status((desktop?'已保存 ':created.length>1?'已生成，待保存 ':'已请求下载 ')+created.map(r=>r.name).join('、'));
-    }catch(e){note(e.name==='AbortError'?'已取消制作。':e.message,e.name!=='AbortError');throw e;}
+      const failed=summary.dataset.state==='fail';
+      if(failed)note('有成品未通过校验，请查看各项结果并重新制作。',true);
+      status(summary.textContent+' · '+(desktop?'已保存 ':'已生成 ')+created.map(r=>r.name).join('、'),failed);
+    }catch(e){
+      if(saved){
+        report((e.name==='AbortError'?'校验已取消':'校验未完成')+' · 已通过 '+created.filter(r=>r.check?.state==='pass').length+' / '+created.length,'skip');
+        note('成品已保留，可在完整性校验中重新检查。');
+      }else note(e.name==='AbortError'?'已取消制作。':e.message,e.name!=='AbortError');
+      throw e;
+    }finally{
+      for(const r of created){delete r.cover;delete r.hashes;}
+    }
   }
   $('makeBrowse').onclick=()=>$('choose').click();
   $('makeFolder').onclick=()=>$('folder').click();
@@ -244,7 +287,7 @@ export function makeModule({run,progress,status,send,refresh}){
     try{
       for(const {name,file} of created){
         const output=await saveToDirectory(dir,{name,blob:file},signal,n=>progress('保存 '+name,(done+n)/total));
-        $('planFiles').children[saved].querySelector('small').textContent='已保存 · '+output;
+        $('planFiles').children[saved].querySelector('span').textContent='已保存 · '+output;
         saved++;done+=file.size;
       }
       note('已保存 '+saved+' 个文件'+(dir.name?'到 '+dir.name:'')+'。');status($('makeNote').textContent);

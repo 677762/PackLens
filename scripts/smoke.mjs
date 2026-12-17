@@ -31,7 +31,7 @@ const press=async id=>{await p.click('#'+id);await idle();};
 const status=()=>p.innerText('#status');
 const upload=async(...files)=>{await p.setInputFiles('#picker',files.map(s=>resolve(s)));await idle();};
 try{
-  await p.goto(pathToFileURL(resolve('dist/index.html')).href);
+  await p.goto(pathToFileURL(resolve('dist/index.html')).href);await press('module-analyze');
   assert.equal(await p.innerText('.brand small'),JSON.parse(readFileSync('package.json')).version);
   await shot('home');
   await press('example');
@@ -128,7 +128,7 @@ try{
   // OPFS is unavailable under file://. Use a browser-internal offline response
   // with an isolated secure origin only for the two directory-writing scenarios.
   await p.route('https://packlens-test.invalid/**',route=>route.fulfill({path:resolve('dist/index.html'),contentType:'text/html; charset=utf-8'}));
-  await p.goto('https://packlens-test.invalid/index.html');
+  await p.goto('https://packlens-test.invalid/index.html');await press('module-analyze');
   await p.evaluate(async()=>{
     const root=await navigator.storage.getDirectory();
     const dir=await root.getDirectoryHandle('Export',{create:true});
@@ -170,7 +170,7 @@ try{
   for(const e of spanned.entries)await spanned.read(e.id);
   assert.equal(spanned.entries.length,3);pass('Zip4j split output with three valid members');
   await p.addInitScript(()=>{Object.defineProperty(window,'showDirectoryPicker',{value:undefined});});
-  await p.goto(pathToFileURL(resolve('dist/index.html')).href);await upload('examples/海风港.mp4');
+  await p.goto(pathToFileURL(resolve('dist/index.html')).href);await press('module-analyze');await upload('examples/海风港.mp4');
   assert.deepEqual(await download('restore'),example().zip);
   pass('non-FSA browser fallback download byte-for-byte');
   assert.deepEqual(errors,[]);

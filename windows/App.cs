@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("PackLens")]
 [assembly:AssemblyProduct("PackLens")]
-[assembly:AssemblyVersion("0.7.0.0")]
-[assembly:AssemblyFileVersion("0.7.0.0")]
+[assembly:AssemblyVersion("0.11.0.0")]
+[assembly:AssemblyFileVersion("0.11.0.0")]
 
 namespace PackLens {
     static class Boot {
@@ -87,6 +87,8 @@ namespace PackLens {
         public int? systemReserve {get;set;}
         public int? otherReserve {get;set;}
         public bool nested {get;set;}
+        public bool compare {get;set;}
+        public bool quick {get;set;}
         public string[] names {get;set;}
         public string[] covers {get;set;}
         public bool inPlace {get;set;}
@@ -117,7 +119,8 @@ namespace PackLens {
         }
         readonly Lazy<byte[]> sevenDll=new Lazy<byte[]>(()=>Boot.Resource("7z.dll"));
         Work direct;
-        MemoryStream tail;
+        MemoryStream tail,picture;
+        CancellationTokenSource pictureCancel;
         Output output;
         CancellationTokenSource cancel;
         bool closing;
@@ -127,13 +130,14 @@ namespace PackLens {
         readonly byte[] html=Boot.Resource("index.html");
         public Window(string[] files){
             launch=files.Where(p=>Path.IsPathRooted(p)&&(File.Exists(p)||Directory.Exists(p))).ToArray();
-            Text="PackLens 0.7.0  ·  文件工作台"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Text="PackLens 0.11.0  ·  文件工作台"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             var area=Screen.PrimaryScreen.WorkingArea;
             Width=Math.Min(1420,area.Width-32);Height=Math.Min(900,area.Height-32);
             MinimumSize=new Size(830,590);StartPosition=FormStartPosition.CenterScreen;
             BackColor=view.DefaultBackgroundColor=Color.FromArgb(20,24,32);
             Controls.Add(view);Shown+=Init;
             FormClosing+=(s,e)=>{
+                if(pictureCancel!=null){closing=true;pictureCancel.Cancel();e.Cancel=true;return;}
                 if(cancel!=null){closing=true;cancel.Cancel();e.Cancel=true;return;}
                 if(output!=null){output.Dispose();output=null;}
             };
@@ -225,6 +229,7 @@ namespace PackLens {
             try{
                 var q=json.Deserialize<Request>(e.WebMessageAsJson);id=q.id;
                 string result="";
+                if(q.op=="pictureStop"){if(pictureCancel!=null)pictureCancel.Cancel();return;}
                 if(q.op=="cancel"){if(cancel!=null)cancel.Cancel();return;}
                 if(q.op=="pause" || q.op=="resume"){
                     if(direct!=null)direct.Pause(q.op=="pause");
@@ -253,7 +258,8 @@ namespace PackLens {
                         break;
 #if QA
                     case "qa-file":
-                        var sample=Path.Combine(Environment.CurrentDirectory,"trial.v1.zip");
+                        var sample=q.name=="video"?Path.Combine(Environment.CurrentDirectory,"qa-output","动图.mp4"):
+                            Path.Combine(Environment.CurrentDirectory,"trial.v1.zip");
                         var eval=json.Deserialize<Dictionary<string,object>>(await core.CallDevToolsProtocolMethodAsync(
                             "Runtime.evaluate",json.Serialize(new{expression="document.getElementById('qaPick')"})));
                         var refId=((Dictionary<string,object>)eval["result"])["objectId"];
@@ -268,8 +274,27 @@ namespace PackLens {
                     case "clean":
                         Send(new{id,result=Stage.Clean()});return;
                     case "defaultFolder":
-                        destination=Storage.DefaultFolder(q.name);subdir=null;result=destination;
+                        destination=Storage.DefaultFolder(q.name,q.format=="pictures");subdir=null;result=destination;
                         break;
+                    case "pictureChunk":
+                        if(pictureCancel!=null)throw new IOException("请等待当前图片处理结束。");
+                        Pictures.Add(ref picture,q);break;
+                    case "pictureReset":
+                        if(picture!=null){picture.Dispose();picture=null;}break;
+                    case "pictureProbe":
+                    case "picture":
+                        if(pictureCancel!=null||output!=null||q.sub)throw new IOException("请等待当前任务完成。");
+                        string imageDir=q.op=="picture"&&!String.IsNullOrEmpty(q.name)?OutputRoot(q):null;
+                        var sourceBytes=picture;picture=null;
+                        pictureCancel=new CancellationTokenSource();
+                        try{
+                            var image=await Task.Run(()=>Pictures.ProcessImage(q,sourceBytes,imageDir,pictureCancel.Token));
+                            Send(new{id,result=image});return;
+                        }finally{
+                            if(sourceBytes!=null)sourceBytes.Dispose();
+                            pictureCancel.Dispose();pictureCancel=null;
+                            if(closing)Close();
+                        }
                     case "clearPatch":
                         if(tail!=null){tail.Dispose();tail=null;}break;
                     case "patch":
@@ -295,14 +320,15 @@ namespace PackLens {
                         try{
                             if(!rename){
                                 if(q.covers==null||q.covers.Length>6)throw new IOException("输出列表无效。");
+                                var hashes=q.compare?new string[selected.Length+1]:null;
                                 var made=await Task.Run(()=>FileTools.CreateMany(root,q.names,selected,q.sizes,q.times,q.members,
-                                    q.covers.Select(s=>s==null?null:Convert.FromBase64String(s)).ToArray(),q.format,floor,cancel.Token,report,q.start));
+                                    q.covers.Select(s=>s==null?null:Convert.FromBase64String(s)).ToArray(),q.format,floor,cancel.Token,report,q.start,hashes));
                                 try{
                                     var files=made.Select(n=>Path.Combine(root,n)).ToArray();
                                     var handles=files.Select(p=>(object)env.CreateWebFileSystemFileHandle(p,CoreWebView2FileSystemHandlePermission.ReadOnly)).ToList();
                                     int firstId=inputs.Length;
                                     inputs=inputs.Concat(files).ToArray();
-                                    core.PostWebMessageAsJson(json.Serialize(new{id,made,firstId}),handles);
+                                    core.PostWebMessageAsJson(json.Serialize(new{id,made,firstId,hashes}),handles);
                                 }catch{Send(new{id,made});}
                                 return;
                             }
@@ -321,12 +347,14 @@ namespace PackLens {
                             if(closing)Close();
                         }
                         break;
+                    case "fingerprint":
+                    case "verify":
                     case "inspect":
                     case "unpack":
                         if(output!=null || q.sub)throw new IOException("写入状态错误。");
                         var sources=q.inputIds==null?e.AdditionalObjects.Cast<CoreWebView2File>().Select(f=>f.Path).ToArray():
                             q.inputIds.Select(i=>inputs[i]).ToArray();
-                        string directory=q.op=="inspect"?null:OutputRoot(q);
+                        string directory=q.op=="unpack"?OutputRoot(q):null;
                         var updates=new Progress<object>(value=>Send(new{id,progress=value}));
                         var fix=tail==null?null:tail.ToArray();
                         if(tail!=null){tail.Dispose();tail=null;}
@@ -335,10 +363,12 @@ namespace PackLens {
                         direct=new Work(cancel.Token){Notify=((IProgress<object>)updates).Report};
                         try{
                             var completed=await Task.Run(()=>{
-                                Seven.Load(Boot.Home,sevenDll.Value);
+                                if(q.op!="fingerprint")Seven.Load(Boot.Home,sevenDll.Value);
                                 using(var input=new PackageSource{Name=Archive(q),Format=q.format,Start=q.start,Length=q.size,
                                     Volumes=q.volumes,Password=q.password,Tail=fix}){
                                     input.Open(sources,q.sizes,q.times);
+                                    if(q.op=="fingerprint")return new UnpackResult{sha256=Extractor.HashRange(input,direct)};
+                                    if(q.op=="verify")return Extractor.Verify(input,direct,q.compare,q.quick);
                                     return Extractor.Run(input,direct,directory,q.reserve,q.nested);
                                 }
                             });
@@ -395,7 +425,7 @@ namespace PackLens {
                             leaf=Output.Leaf(pieces.Last());
                         }else if(q.op=="asset"){
                             leaf=Output.Leaf(q.name);
-                            if(q.size<0 || q.size>300L*1024*1024 || !Regex.IsMatch(leaf,@"\.(zip|json|txt|bin|png|jpg|gif|webp|wav|mp3|ogg)$",RegexOptions.IgnoreCase))
+                            if(q.size<0 || q.size>300L*1024*1024 || !Regex.IsMatch(leaf,@"\.(zip|json|txt|bin|png|jpg|gif|webp|bmp|ico|mp4|wav|mp3|ogg)$",RegexOptions.IgnoreCase))
                                 throw new IOException("不支持此输出格式或大小。");
                         }else leaf=Archive(q);
                         output=new Output(dest,leaf,q.size);break;

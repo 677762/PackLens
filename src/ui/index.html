@@ -39,9 +39,15 @@
  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="m2 14 4-9h12l4 9v6H2Zm0 0h6l1 3h6l1-3h6"/></symbol>
  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14m0-9H4v15h15v-6"/></symbol>
 </svg>
-<header>
- <div class="brand"><svg><use href="#mark"/></svg>PackLens<small>APP_VERSION</small></div>
+<div id="shell">
+<aside id="rail" aria-label="工具栏">
+ <div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg><span>PackLens</span><small>APP_VERSION</small></div>
  <nav id="modules" aria-label="功能模块"></nav>
+ <button id="collapse" class="plain" aria-controls="rail" data-icon="list"><span>收起侧边栏</span></button>
+</aside>
+<div id="stage">
+<header>
+ <h1 id="pageTitle"></h1>
  <span class="grow"></span>
  <button id="theme" class="icon" title="切换主题" aria-label="切换主题" data-icon="sun"></button>
  <button id="help" class="icon" aria-label="使用说明" title="使用说明" data-icon="help"></button>
@@ -55,7 +61,47 @@
  <div id="scanMode" class="switch" aria-label="导入扫描方式"><button id="quick" aria-pressed="true">快速识别</button><button id="deep" data-icon="scan" aria-pressed="false">深度扫描</button></div>
  <span id="inputHint" hidden></span>
 </div>
+<template id="reviewTemplate">
+ <div class="waiting reviewEmpty">
+  <svg class="inspectArt" viewBox="0 0 280 116" aria-hidden="true">
+   <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
+    <path opacity=".35" stroke-dasharray="1 7" d="M8 59h74m116 0h74M33 43h29m153 32h28"/>
+    <path opacity=".75" d="M74 31V16h15m102 0h15v15m0 55v15h-15m-102 0H74V86"/>
+    <path fill="var(--tint)" stroke-width="3" d="M108 23h37l18 18v47q0 5-5 5h-50q-5 0-5-5V28q0-5 5-5Z"/>
+    <path stroke-width="3" d="M144 24v18h18m-45 12h29m-29 12h17m-17 12h11"/>
+    <g stroke="var(--check)" stroke-width="5">
+     <circle cx="162" cy="74" r="18" fill="var(--pane)"/>
+     <path d="m175 87 14 14" stroke-width="7"/><path d="m154 74 5 5 10-11" stroke-width="3"/>
+    </g>
+   </g>
+  </svg>
+  <h2 data-key="headline"></h2><p data-key="intro"></p>
+  <button class="primary" data-key="pick">选择文件</button>
+  <small>或按 Ctrl + O 打开文件</small>
+ </div>
+ <div class="reviewBody" hidden>
+  <div class="reviewName row"><h2 data-key="name" dir="auto"></h2><small data-key="size"></small><button class="plain" data-key="clear">移除</button></div>
+  <div class="reviewFacts">
+   <div><span>识别格式</span><strong data-key="format"></strong></div>
+   <div><span>文件后缀</span><strong data-key="suffix"></strong></div>
+   <div><span>完整性</span><strong data-key="state" role="status"></strong></div>
+  </div>
+  <div data-key="unlock" class="row" hidden>
+   <label class="textField"><input type="password" autocomplete="off" aria-label="解压密码" placeholder="输入解压密码"></label>
+   <button>重新校验</button>
+  </div>
+  <div data-key="digest" class="digest" hidden>
+   <div class="row"><h3 data-key="scope"></h3><button data-key="whole" class="plain" hidden>计算外层文件 SHA-256</button></div>
+   <output data-key="hash"></output>
+   <label class="textField"><input aria-label="用于比对的 SHA-256" placeholder="粘贴已知的 SHA-256 进行比对" autocomplete="off" spellcheck="false"></label>
+   <p data-key="match" role="status"></p>
+  </div>
+  <div class="reviewActions row"></div>
+ </div>
+</template>
 <div id="workspace">
+<section id="assistPane" class="reviewPane" aria-label="智能文件助手" hidden></section>
+<section id="verifyPane" class="reviewPane" aria-label="完整性校验" hidden></section>
 <section id="analyzePane" aria-label="解压分析">
 <main>
  <aside class="library">
@@ -134,6 +180,7 @@
   <div id="makeList" hidden></div>
   <section id="makePlan" hidden>
    <div class="row"><h2 id="planTitle">输出预览</h2><span class="grow"></span><button id="makeSaveAll" data-icon="save" hidden>保存全部</button><button id="makeGo" data-icon="scan" hidden>转到解压分析</button></div>
+   <p id="checkSummary" role="status" hidden></p>
    <div id="planFiles"></div>
   </section>
  </div>
@@ -155,10 +202,83 @@
    </div>
    <label for="makeName" class="fieldLabel">输出文件名</label>
    <div class="textField"><input id="makeName" placeholder="输入名称" maxlength="236" autocomplete="off" spellcheck="false"><span id="makeExt">.png</span></div>
+   <label class="inlineCheck" title="校验每份成品的封面和压缩内容。大文件需要更多时间。"><input type="checkbox" id="autoVerify" checked>制作后自动校验每个成品</label>
    <p id="makeNote" role="status"></p>
   </div>
   <div id="makeOutput"></div>
   <div class="submit"><button class="primary" id="makeSubmit" data-icon="box" disabled>开始制作</button></div>
+ </aside>
+</section>
+<section id="convertPane" class="toolPane" hidden aria-label="图片与视频转换">
+ <div class="desk">
+  <div class="heading"><h1>待转换文件</h1><span id="picCount"></span><button id="picClear" class="plain" hidden>清空</button></div>
+  <div class="waiting" id="picEmpty">
+   <svg viewBox="0 0 280 125" aria-hidden="true" id="picArt">
+    <defs><pattern id="picDots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="currentColor" opacity=".3"/></pattern></defs>
+    <rect x="12" y="17" width="256" height="92" fill="url(#picDots)"/>
+    <g transform="rotate(-12 125 60)"><rect x="71" y="19" width="116" height="82" rx="9" fill="#6155b0" stroke="#b0a3ff" stroke-width="2.5"/><path d="M81 31h86v52H81Z" fill="#383264"/></g>
+    <g transform="rotate(6 158 69)">
+     <rect x="97" y="24" width="114" height="84" rx="8" fill="#edeaff"/>
+     <rect x="104" y="31" width="100" height="66" rx="3" fill="#353267"/>
+     <circle cx="175" cy="49" r="9" fill="#ffc787"/>
+     <path fill="#a99bff" d="M104 81l25-31 23 27 8-8 26 28h-82Z"/>
+     <path fill="#6d5cc3" d="M104 74l17-10 29 26 13-14 32 21h-91Z"/>
+     <path fill="#65dabe" d="M122 97l36-16 15 4 31-24v36Z"/>
+     <path fill="#218e88" d="M150 97l29-7 25-16v23Z"/>
+    </g>
+    <path fill="#65dabe" d="M224 9q0 14 13 14-13 0-13 14 0-14-14-14 14 0 14-14"/>
+   </svg>
+   <h2>拖入图片或 MP4 视频</h2><p>照片换格式、动图转 MP4、视频截成 GIF。原文件会保留。</p>
+   <div class="row"><button id="picBrowse" class="primary" data-icon="add">选择文件</button><button id="picFolder" data-icon="folder">选择文件夹</button></div>
+  </div>
+  <div id="picWork" hidden>
+   <div class="picPair">
+    <figure><figcaption><span id="picBeforeLabel">原图</span><small id="picSource"></small></figcaption><div><img id="picBefore" alt="原图预览"><video id="clipSource" aria-label="原视频，拖动进度条选取片段" playsinline muted controls hidden></video></div></figure>
+    <figure><figcaption>转换预览 <select id="picShow" aria-label="选择预览格式"></select></figcaption><div><img id="picAfter" alt="转换预览"><video id="picVideo" aria-label="MP4 视频预览" playsinline muted controls loop hidden></video></div></figure>
+   </div>
+   <div class="picNumbers"><span id="picIn"></span><span role="status" id="picOut"></span></div>
+   <div id="picList" aria-label="转换列表"></div>
+  </div>
+  <div id="picResult" hidden role="status"><span></span><button id="picOpen" class="plain" data-icon="open">打开文件夹</button></div>
+ </div>
+ <aside class="settings">
+  <div class="settingsBody">
+   <div id="clipOptions" hidden>
+    <div class="row picTitle"><h2>MP4 转 GIF 动图</h2><span class="grow"></span><button id="clipReset" class="plain">恢复默认</button></div>
+    <p id="clipRange"></p>
+    <div class="clipTimes">
+     <div><label for="clipStart">开始（秒）</label><div class="textField"><input id="clipStart" type="number" step="0.001" min="0"></div><button id="clipFrom" class="plain">用当前时间作起点</button></div>
+     <div><label for="clipEnd">结束（秒）</label><div class="textField"><input id="clipEnd" type="number" step="0.001" min="0"></div><button id="clipTo" class="plain">用当前时间作终点</button></div>
+    </div>
+    <label class="picOption">动图尺寸<select id="clipEdge"><option value="320">小图 · 320 像素</option><option value="480" selected>推荐 · 480 像素</option><option value="720">大图 · 720 像素</option></select></label>
+    <label class="picOption">流畅程度<select id="clipFps"><option value="8">省空间 · 每秒 8 帧</option><option value="12" selected>推荐 · 每秒 12 帧</option><option value="20">更流畅 · 每秒 20 帧</option></select></label>
+    <p id="clipNotice" role="status"></p>
+    <p>GIF 会自动循环，没有声音。按长边等比例缩小，原视频会保留。</p>
+   </div>
+   <div id="picOptions">
+   <div class="row picTitle"><h2>转成什么格式？</h2><span class="grow"></span><label class="row"><input type="checkbox" id="picMany">多选</label></div>
+   <div id="picMovie" hidden></div>
+   <label class="picOption" id="picRepeat" hidden>视频里播放几遍？<select id="picCycles"><option value="1">1 遍</option><option value="2">2 遍</option><option value="3">3 遍</option><option value="5">5 遍</option><option value="10">10 遍</option></select></label>
+   <div id="picCommon"></div>
+   <details id="picOthers"><summary>更多格式</summary><div id="picExtra"></div></details>
+   <p id="picAdvice"></p>
+   <label id="picMotion" class="inlineCheck" hidden><input type="checkbox" id="picFirst">另存静态图片时，只取第一帧或第一页</label>
+   <details id="picAdvanced">
+    <summary>更多设置<small>尺寸、画质、背景</small></summary>
+    <label class="fieldLabel" for="picEdge">长边最多多少像素？</label>
+    <div class="textField"><input id="picEdge" type="number" min="1" max="16384" step="1" placeholder="原尺寸，等比例缩小"><span>px</span></div>
+    <label class="picOption" id="picQualityRow">画质 <input type="range" id="picQuality" min="1" max="100" value="90"><output id="picQ">90%</output></label>
+    <label class="picOption" id="picCompressRow">PNG 压缩 <select id="picCompress"><option value="6">标准</option><option value="9">更小，较慢</option><option value="1">更快</option></select></label>
+    <label class="picOption" id="picIconRow">图标边长 <select id="picSide"><option>256</option><option>128</option><option>64</option><option>48</option><option>32</option><option>16</option></select> px</label>
+    <label class="inlineCheck" id="picKeepRow"><input type="checkbox" checked id="picAlpha">能透明时保留透明背景</label>
+    <label class="picOption" id="picColorRow">透明处填充颜色 <input id="picColor" type="color" value="#ffffff"></label>
+    <label class="inlineCheck" id="picPrivateRow"><input type="checkbox" checked id="picPrivate">移除拍摄和定位信息</label>
+    <p id="picPrivacy"></p><button id="picReset" class="plain">恢复默认设置</button>
+   </details>
+   </div>
+  </div>
+  <div id="convertOutput"></div>
+  <div class="submit"><button id="picStart" class="primary" data-icon="save" disabled>开始转换</button></div>
  </aside>
 </section>
 <section id="renamePane" class="toolPane" hidden aria-label="更改后缀名">
@@ -193,6 +313,7 @@
 </section>
 </div>
 <footer><i id="indicator"></i><span role="status" id="status">就绪</span><progress hidden id="meter" max="1" value="0"></progress><button id="cancel" hidden>取消任务</button><span class="grow"></span><span id="local" data-icon="shield">本机离线处理</span></footer>
+</div></div>
 <div id="drop" hidden>松开以导入文件或文件夹</div>
 <dialog id="confirmRename" aria-labelledby="renameTitle">
  <div class="heading"><h2 id="renameTitle">确认原地改名</h2></div>
@@ -200,8 +321,13 @@
  <div class="row directActions"><span class="grow"></span><button id="cancelRename" autofocus>取消</button><button id="applyRename" class="primary">确认改名</button></div>
 </dialog>
 <dialog id="guide"><div class="heading"><h2>使用说明</h2><button class="icon dismiss" data-icon="close" aria-label="关闭"></button></div>
+<h3>智能文件助手与完整性校验</h3><p>拖入单个文件，查看格式、后缀和建议。助手自动试读 32 MiB 以内的独立压缩包，展开后上限 256 MiB。大包请点「完整性校验」。分卷请在解压分析中一起导入。识别到格式不代表内容完整。</p>
+<p>校验时会解码包内文件，不写出解压副本。带封面的包默认显示内层压缩包的 SHA-256，也可单独计算外层文件的值。其他文件需与可信的 SHA-256 比对。校验通过不代表文件可安全运行。</p>
+<p>制作后默认逐份复查，复用时比对原包，新建时核对源文件清单和内容。网页版检查下载前的成品。未校验、失败或取消时，已保存的文件不会自动删除。</p>
 <h3>制作伪装包</h3><p>拖入文件或文件夹，勾选 PNG、JPG、WebP、GIF、MP4 或普通 ZIP。每个选项生成一个文件，先核对输出预览和空间。单个完整 ZIP、7z 或 RAR 可以直接加封面，勾选原包副本时会另存一份。取消复用会把原文件压进新 ZIP。保留相对路径，跳过空目录。</p>
 <p>已有封面和内层压缩包通过检查后，可取出内层包直接换封面。点「更换封面」选择图片或 MP4 短片，最大 1.5 MiB、800 万像素，自动匹配格式。不同格式的自选封面分别保留。封面不提供保密功能，请发送原文件。部分看图或播放软件可能不支持附带数据的文件。完成后可转到解压分析。网页版多选后点击「保存全部」，浏览器不支持选择目录时请逐个下载。</p>
+<h3>图片与视频转换</h3><p>把照片或文件夹拖进来，点 JPG、PNG 或 WebP，再点「开始转换」。勾选「多选」可以一次保存多种格式。更多设置可以缩小尺寸、改画质或背景颜色。默认移除拍摄和定位信息，原图始终保留。拖入动态 GIF、WebP 或 PNG 后选 MP4，可以生成无声视频。预览循环播放，保存时按选择的次数播放，默认一遍。透明部分默认补白，可在更多设置里改颜色。另存静态图时，需确认只取第一帧或第一页。图片里的附加压缩包不会带到新图里。更多格式会按本机可用组件显示。</p>
+<p>拖入 MP4 视频，自动生成循环播放的无声 GIF。默认选前 10 秒，短视频选整段。可以在原视频上暂停并点「用当前时间作起点」或「用当前时间作终点」，也可以直接填写秒数，每段最长 30 秒。每个视频都能单独设置。动图太大时，缩短片段或选小图。</p>
 <h3>更改后缀名</h3><p>拖入单个文件，输入后缀，核对改名前后的文件名。Windows 版可在原目录改名，重名时停止。另存副本时保留原文件。网页版仅下载副本。改后缀不会转换文件格式。</p>
 <h3>解压分析</h3><p>把原文件或整个文件夹拖进窗口。分卷请同批导入，保持原名。快速识别优先检查文件两端、目录和 MP4 结构。深度扫描逐块读取整个文件，适合查找多个压缩包或异常前缀。</p>
 <h3>一键解包</h3><p>选择输出位置后直接解压到同名新文件夹。Windows 版先检查展开大小和磁盘保护线，再按队列写入。勾选展开内层包时保留内部原包。仅解压可信且有权使用的文件，不要运行来源不明的程序。浏览器支持目录写入时可在原有提取额度内解包，失败后可能保留部分文件。</p>

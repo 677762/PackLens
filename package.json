@@ -1,9 +1,9 @@
 {
   "name": "packlens",
-  "version": "0.7.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
-  "description": "本地打包、解压分析与文件改名工具",
+  "description": "本地图片转换、MP4 与 GIF 互转、打包、解压分析与文件工具",
   "engines": { "node": ">=22.15" },
   "scripts": {
     "windows": "node scripts/windows.mjs",

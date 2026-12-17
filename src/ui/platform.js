@@ -1,5 +1,5 @@
 import { check, PackError } from '../core/bytes.js';
-import { freeName, saveSet, streamCopy } from '../restore/queue.js';
+import { freeName, saveSet, streamCopy, saveToDirectory } from '../restore/queue.js';
 import { folderSink } from '../export/batch.js';
 import { downloadFile } from '../export/download.js';
 
@@ -16,7 +16,7 @@ function rpc(op,fields={},objects,progress){
     pending.set(id,{resolve,reject,progress});
     try{
       const message={op,id,...fields};
-      if(['copy','asset','begin','packageFiles','changeSuffix'].includes(op)&&!fields.inPlace){
+      if(['copy','asset','begin','packageFiles','changeSuffix','picture'].includes(op)&&!fields.inPlace){
         const floor=id=>{
           const field=document.getElementById(id);
           check(field.checkValidity()&&Number.isInteger(field.valueAsNumber),'LIMIT','请先在磁盘管理中修正空间保护线。');
@@ -53,7 +53,7 @@ export function connect(importFiles,notify){
         try{
           const file=await e.additionalObjects[i].getFile();
           inputIds.set(file,m.firstId+i);
-          return {name,file};
+          return {name,file,hashes:m.hashes};
         }catch{return {name};}
       }));
       req.resolve(results);
@@ -214,8 +214,8 @@ export async function dropped(transfer,signal){
 export function diskList(){return rpc('disks');}
 export function cleanStages(){return rpc('clean');}
 export function pauseNative(pause){web.postMessage({op:pause?'pause':'resume'});}
-export async function defaultFolder(root){
-  target=await rpc('defaultFolder',{name:root});
+export async function defaultFolder(root,format){
+  target=await rpc('defaultFolder',{name:root,format});
   window.dispatchEvent(new Event('outputchange'));
   return target;
 }
@@ -238,7 +238,8 @@ export async function nativeUnpack(spec,options,signal,progress){
       }
     }
     signal.throwIfAborted();
-    return await rpc(options.inspect?'inspect':'unpack',{...fields,inputIds:ids,
+    const op=options.fingerprint?'fingerprint':options.verify?'verify':options.inspect?'inspect':'unpack';
+    return await rpc(op,{...fields,inputIds:ids,compare:!!options.compare,quick:!!options.quick,
       times:files.map(f=>f.lastModified),sizes:files.map(f=>f.size),password:options.password,
       reserve:options.reserve,nested:options.nested},ids?null:files,progress);
   }finally{
@@ -264,4 +265,46 @@ export async function writeTool(op,items,fields,signal,progress){
     if(isVirtual(e))throw Error('无法取得本机文件路径，请先保存到磁盘，再通过「添加文件」选择。');
     throw e;
   }finally{signal.removeEventListener('abort',stop);}
+}
+
+export async function saveImage(name,blob,signal){
+  if(!canWrite){downloadFile({name,blob});return name;}
+  const dir=await choose();
+  signal.throwIfAborted();
+  if(!desktop)return saveToDirectory(dir,{name,blob},signal);
+  return nativeStream(name,blob,signal,null,false,null,true);
+}
+
+// Serialize the optional image worker. A cancelled preview must finish before the next upload.
+let pictureQueue=Promise.resolve(),formats;
+export function pictureFormats(){
+  return formats??=desktop?rpc('pictureProbe').then(m=>m.formats).catch(()=>null):Promise.resolve(null);
+}
+export function nativePicture(file,options,signal,name){
+  const task=pictureQueue.then(async()=>{
+    signal.throwIfAborted();
+    const cancel=()=>web.postMessage({op:'pictureStop'});
+    let staged=false;
+    try{
+      const chunk=384*1024;
+      for(let start=0;start<file.size;start+=chunk){
+        signal.throwIfAborted();
+        const bytes=new Uint8Array(await file.slice(start,start+chunk).arrayBuffer());
+        let text='';
+        if(!bytes.toBase64)for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192));
+        staged=true;
+        await rpc('pictureChunk',{start,size:file.size,data:bytes.toBase64?bytes.toBase64():btoa(text)});
+      }
+      signal.throwIfAborted();
+      signal.addEventListener('abort',cancel,{once:true});
+      const result=await rpc('picture',{size:file.size,format:options.ext,name,inPlace:!name,data:JSON.stringify(options)});
+      staged=false;
+      return result;
+    }finally{
+      signal.removeEventListener('abort',cancel);
+      if(staged)await rpc('pictureReset').catch(()=>{});
+    }
+  });
+  pictureQueue=task.catch(()=>{});
+  return task;
 }

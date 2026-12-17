@@ -65,8 +65,9 @@ function blank(text='选择资源以预览'){
 }
 function targetInfo(){
   $('output').hidden=$('folderSave').hidden=!canWrite;
-  $('destination').textContent=outputLabel()||'选择输出目录';
-  $('target').title=outputLabel()||'选择输出目录';
+  const label=outputLabel()||modules?.active()?.suggestedFolder?.()||'选择输出目录';
+  $('destination').textContent=label;
+  $('target').title=label;
   $('reveal').hidden=!desktop||!outputLabel();
 }
 function reset(){
@@ -423,7 +424,7 @@ window.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.key==='f'&&modules.active().scan&&active?.session){e.preventDefault();$('query').focus();}
 });
 reset();
-modules=mountModules({run,status,progress,busy:()=>!!control},{
+modules=mountModules({run,status,progress,targetInfo,busy:()=>!!control},{
   id:'analyze',title:'解压分析',icon:'scan',panel:'analyzePane',scan:true,importItems,
   current:()=>active&&!active.memory&&active.group.kind==='single'?active.file:null,
   leave:()=>{previewControl?.abort();explorer.cancel();},
@@ -435,7 +436,7 @@ modules=mountModules({run,status,progress,busy:()=>!!control},{
     else renderJobs();
   }
 });
-connect(add,status);
+connect(files=>{modules.switchTo('analyze');return add(files);},status);
 directControls(()=>modules.active().scan?jobs:[],run,status,()=>{
   if(active){facts(active);notice(active);}
   renderJobs();

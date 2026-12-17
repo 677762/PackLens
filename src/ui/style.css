@@ -28,7 +28,7 @@ button.plain{font-size:12px;height:28px}
 .icon .ic{height:19px;width:19px}
 .grow{flex:1}
 header,footer,#commands{flex:none;background:var(--pane);padding:0 20px}
-header{height:66px;border-bottom:1px solid var(--line);gap:10px}
+header{border-bottom:1px solid var(--line)}
 .brand{font:700 21px 'Segoe UI Variable Display','Segoe UI',sans-serif;letter-spacing:-.7px;margin-right:17px}
 .brand svg{width:35px;height:35px}
 .brand small{font-size:11px;letter-spacing:.15px;color:var(--muted);font-weight:500;margin:4px 0 0}
@@ -228,14 +228,6 @@ dialog pre{font-size:12px;margin-top:10px}
 #empty{gap:15px}#empty>.ic{color:var(--brand);width:42px;height:42px}#empty h2{color:var(--text);font-size:19px}
 
 /* Workbench shell. Overflow stays within navigation as tools are registered. */
-header{height:60px;gap:8px}
-header .brand{margin-right:10px;flex:none}
-#modules{display:flex;height:100%;min-width:0;align-items:stretch;gap:3px;overflow-x:auto;scrollbar-width:thin}
-#modules button{position:relative;flex:none;height:100%;padding:0 19px;background:none;border:0;border-radius:0;color:var(--muted);font-size:14px}
-#modules button[aria-pressed=true]{color:var(--brand);font-weight:650;background:linear-gradient(transparent,color-mix(in srgb,var(--tint) 60%,transparent))}
-#modules button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 12px 0;height:3px;background:currentColor;border-radius:3px 3px 0 0}
-#modules button:hover{background-color:var(--button);color:var(--text)}
-#modules button:focus-visible{outline-offset:-3px}
 #importBar{padding:9px 20px;border-bottom:1px solid var(--line);background:var(--pane);flex:none}
 #importBar button:not(.switch button),#sendTo{height:33px}
 #inputHint{color:var(--dim);font-size:12px}
@@ -327,7 +319,6 @@ header .brand{margin-right:10px;flex:none}
  #makeFormats label{padding:0 6px;font-size:12px;gap:5px}
  #makePlan{max-height:325px}
  header{padding:0 12px;flex-wrap:nowrap;gap:5px}
- #modules button{font-size:13px;padding:0 12px}
  #importBar{padding:8px 12px}
  .toolPane{grid-template-columns:minmax(0,1fr) 296px;min-height:540px}
  #workspace{flex:auto}
@@ -337,14 +328,10 @@ header .brand{margin-right:10px;flex:none}
  #makeList{max-height:65vh}
 }
 @media(max-width:680px){
- #planFiles small{display:none}
  #makePlan .row h2{flex-basis:100%}
  #makePlan .row .grow{display:none}
  #makePlan .row button{padding:0 6px;font-size:12px}
  header{height:auto;flex-wrap:wrap;gap:0;padding:8px 12px 0}
- #modules{height:44px;flex:1 0 100%;margin-top:5px}
- #modules button{flex:1 0 auto;gap:5px;padding:0 8px}
- #modules button[aria-pressed=true]::after{left:4px;right:4px}
  #inputHint{display:none}
  #importBar{flex-wrap:wrap;gap:6px}
  #importBar .switch button{font-size:11px;padding:0 5px}
@@ -366,7 +353,189 @@ header .brand{margin-right:10px;flex:none}
  #status{max-width:68%}
 }
 @media(max-width:410px){
- #modules button{padding:0 6px;font-size:12px}
- #modules .ic,#scanMode .ic{display:none}
+ #scanMode .ic{display:none}
  #importBar button{font-size:12px;padding:0 6px;gap:4px}
 }
+/* The rail scrolls independently so additional tools do not narrow the workspace. */
+#shell,#stage{min-width:0;min-height:0;display:flex;flex:1}
+#stage{flex-direction:column}
+#stage header{height:54px;padding:0 var(--gap);gap:5px;flex-wrap:nowrap}
+#pageTitle{display:flex;align-items:center;gap:9px;font-weight:650}
+#pageTitle .ic{color:var(--brand);width:19px;height:19px}
+#rail{width:186px;border-right:1px solid var(--line);flex:none;padding:0 12px 12px}
+#rail .brand{height:65px;flex:none;margin:0;gap:6px;padding-left:3px}
+#rail .brand svg{flex:none;width:31px;height:31px}
+#rail small{font-size:10px}
+#modules{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0;padding:6px 0}
+.toolGroup{display:grid;gap:4px}
+.toolGroup+.toolGroup{margin-top:20px}
+.toolGroup h2{font-size:12px;color:var(--dim);font-weight:500;padding:0 11px;margin-bottom:4px}
+#modules button,#collapse{flex:none;justify-content:flex-start;padding:0 12px;height:41px;gap:11px;color:var(--muted);font-size:14px;border:0;background:transparent}
+#modules button:hover,#collapse:hover{background:var(--button);color:var(--text)}
+#modules button[aria-pressed=true]{background:var(--tint);color:var(--brand);font-weight:650}
+#modules button:focus-visible{outline-offset:-2px}
+#modules .ic{width:19px;height:19px}
+#collapse{font-size:12px;margin-top:10px}
+#inputHint{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#sendTo{flex:none}
+#checkSummary{font-size:13px;margin:4px 0}
+[data-state=pass]{color:var(--check)}
+[data-state=fail]{color:var(--bad)}
+[data-state=skip]{color:var(--warm)}
+#planFiles small[data-state]{max-width:64%;white-space:normal;overflow-wrap:anywhere}
+.reviewPane{flex:1;display:flex;flex-direction:column;min-height:0;overflow:auto;padding:var(--gap)}
+.reviewEmpty{min-height:295px;justify-content:safe center}
+.reviewEmpty small{margin-top:13px}
+.inspectArt{color:var(--brand);flex:none;height:clamp(85px,16vh,130px);max-width:100%;margin-bottom:16px}
+.reviewBody{width:min(100%,820px);margin:clamp(0px,4vh - 18px,32px) auto;padding-bottom:16px}
+.reviewName{gap:12px;padding:0 0 16px;border-bottom:1px solid var(--line)}
+.reviewName h2{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reviewName .ic{width:26px;height:26px;color:var(--brand)}
+.reviewName small,.reviewName button{flex:none}
+.reviewName button{margin-left:auto}
+.reviewFacts{padding:10px 0}
+.reviewFacts>div{display:grid;grid-template-columns:105px 1fr;gap:10px;padding:10px 0;overflow-wrap:anywhere}
+.reviewFacts span{color:var(--muted)}
+.reviewFacts strong{font-weight:550}
+.reviewActions{flex-wrap:wrap;margin-top:22px;gap:10px}
+.reviewActions button{height:38px;padding:0 15px}
+.reviewBody .textField{background:var(--bg);min-width:0}
+.digest{background:var(--pane);border:1px solid var(--line);border-radius:10px;padding:12px 16px 14px}
+.digest .row{flex-wrap:wrap}
+.digest h3{font-size:13px;color:var(--muted);font-weight:500}
+.digest .plain{margin-left:auto;color:var(--brand)}
+.digest output{display:block;font:14px/1.6 Consolas,monospace;user-select:all;overflow-wrap:anywhere;margin:6px 0 12px}
+.digest input{font:13px Consolas,'Microsoft YaHei UI',monospace}
+.digest p:not(:empty){margin-top:8px;font-size:13px}
+@media(min-width:681px){
+ #rail.overlay{margin-right:-126px;z-index:6;position:sticky;top:0;box-shadow:8px 0 24px #0002}
+ #rail.compact{width:60px;padding-inline:8px}
+ .compact .brand span,.compact .brand small,.compact .toolGroup h2,.compact button span{display:none}
+ #rail.compact .brand,#rail.compact button{justify-content:center;padding:0}
+ .compact .toolGroup+.toolGroup{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+}
+@media(min-width:921px) and (max-width:1310px){
+ main{grid-template-columns:194px minmax(0,1fr) 246px}
+ :root{--gap:13px}
+ #tools,#bulk,#commands{gap:5px}
+ #commands button,#tools button{padding-inline:7px}
+ #output{padding-inline:11px}
+}
+@media(max-width:920px){
+ #rail{height:100dvh;position:sticky;top:0}
+ #stage{min-height:100dvh}
+ .reviewPane{overflow:visible}
+ .reviewEmpty{min-height:380px}
+}
+@media(max-width:680px){
+ #shell{flex-direction:column}
+ #rail{position:static;width:100%;height:auto;padding:5px 9px 7px;border:0;border-bottom:1px solid var(--line)}
+ #rail .brand{height:40px}
+ #modules{display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;padding:4px 0 0}
+ .toolGroup{display:flex;flex:none;gap:5px}
+ .toolGroup+.toolGroup{margin:0}
+ #collapse,.toolGroup h2,#pageTitle .ic,#modules .ic{display:none}
+ #modules button{font-size:13px;height:34px;padding:0 9px}
+ #stage{min-height:calc(100dvh - 91px)}
+ #stage header{height:39px}
+ #pageTitle{font-size:14px}
+ #stage header .icon{top:8px}
+ .reviewName{gap:6px}
+ .reviewName h2{font-size:16px}
+ .reviewFacts>div{grid-template-columns:60px 1fr;font-size:13px}
+ .reviewBody{margin:0 auto}
+ .reviewActions button{padding-inline:9px}
+ .digest{padding:10px}
+ .digest output{font-size:12px}
+ #planFiles small{max-width:55%;font-size:11px}
+}
+
+/* Image conversion shares the workbench rail and output controls. */
+#picArt{width:min(280px,90%);color:var(--brand);margin-bottom:18px;flex:none}
+#convertPane .settingsBody{padding-block:16px 8px}
+#convertPane .submit{position:sticky;bottom:0;padding-block:12px}
+#convertPane .waiting .row{flex-wrap:wrap;justify-content:center}
+.picTitle{margin-bottom:12px}
+.picTitle h2{font-size:16px}
+.picTitle label{color:var(--muted);font-size:13px;cursor:pointer}
+#picCommon,#picExtra{display:grid;gap:6px}
+#picMovie{margin-bottom:6px}
+#picRepeat{margin:9px 0 12px;justify-content:space-between}
+#picRepeat select{flex:0 1 86px}
+#picVideo{background:#111}
+#picMotion{line-height:1.5}
+#picExtra{margin:4px 0 10px}
+.picChoice{display:grid;grid-template-columns:18px 52px 1fr;align-items:center;gap:8px;cursor:pointer;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.picChoice:hover{background:var(--hover)}
+.picChoice input{margin:0;width:16px;height:16px;accent-color:var(--main)}
+.picChoice small{font-size:12px;line-height:1.45}
+.picChoice b{font-size:14px}
+.picChoice:has(:checked){border-color:var(--main);background:var(--tint);color:var(--brand)}
+.picChoice:has(:checked) small{color:var(--text)}
+#convertPane details{margin-block:5px 0}
+#picShow:disabled{opacity:1;appearance:none;background:none;color:var(--brand);border:0;padding:0;text-align:right}
+#convertPane summary{font-size:13px;color:var(--brand);padding:11px 0;cursor:pointer}
+#convertPane summary small{margin-left:10px}
+#picAdvanced{border-top:1px solid var(--line);margin-top:10px}
+#picAdvanced .fieldLabel{margin-top:4px}
+#convertPane .settingsBody p{font-size:12px;line-height:1.65}
+#picMotion,#picAdvice.problem,#picPrivacy.problem{color:var(--warm)}
+#picMotion{align-items:baseline;margin:9px 0}
+#picAdvanced .inlineCheck{margin:12px 0 8px}
+.picOption{display:flex;align-items:center;gap:9px;font-size:13px;margin-top:11px}
+.picOption select,.picOption input{flex:1;min-width:0;accent-color:var(--main)}
+.picOption input[type=color]{max-width:68px;padding:2px;border-radius:4px;border:1px solid var(--line);background:var(--button)}
+#picReset{margin:7px 0 0 auto;color:var(--brand)}
+#picWork{display:flex;flex-direction:column;min-height:0;flex:1;overflow-y:auto}
+.picPair,.picNumbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.picPair{min-height:165px;flex:2 1 55%;max-height:62vh}
+.picPair figure{display:flex;flex-direction:column;min-width:0;margin:0}
+.picPair figcaption{display:flex;align-items:center;justify-content:space-between;height:36px;font-size:13px;gap:4px}
+.picPair figcaption select{height:27px;font-size:12px;color:var(--brand);padding:0 6px}
+.picPair figure>div{position:relative;flex:1;border:1px solid var(--line);border-radius:9px;overflow:hidden;background-color:var(--pane);background-image:repeating-conic-gradient(var(--button) 0 25%,transparent 0 50%);background-size:24px 24px}
+.picPair img,.picPair video{position:absolute;width:100%;height:100%;object-fit:contain;inset:0}
+.picPair img:not([src]){display:none}
+.picNumbers{margin:9px 0 14px;font-size:12px;color:var(--muted);text-align:center;overflow-wrap:anywhere}
+#picOut,#picResult{color:var(--check)}
+#picList{flex:1 1 130px;min-height:68px;overflow:auto;border-top:1px solid var(--line);padding-top:8px}
+.picFile{display:flex;align-items:center;border-radius:7px;min-height:58px;padding-right:5px;margin-bottom:4px}
+.picFile:has([aria-pressed=true]){background:var(--tint)}
+.picFile>button:first-child{border:none;background:none;display:flex;height:auto;min-height:58px;flex:1;justify-content:flex-start;padding:7px 10px;gap:11px;text-align:left}
+.picFile>button:first-child:hover{text-decoration:underline}
+.picFile img{width:42px;height:42px;object-fit:contain;border-radius:5px}
+.picFile span{min-width:0}
+.picFile b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.picFile small{display:block;white-space:normal;overflow-wrap:anywhere}
+.picFile .saved{color:var(--check)}
+#picOut.problem,#picResult.problem,.picFile .failure{color:var(--bad)}
+#picResult{font-size:13px;margin-top:8px;display:flex;align-items:center;gap:6px;justify-content:space-between;overflow-wrap:anywhere}
+#picResult button{color:var(--brand)}
+@media(min-width:681px) and (max-height:680px){
+ .toolGroup+.toolGroup{margin-top:9px}
+ #modules button{height:36px}
+ #convertPane .settingsBody{padding-block:9px 4px}
+ .picChoice{padding-block:7px}
+ #convertPane summary{padding-block:7px}
+ #convertPane .submit{padding-block:9px}
+}
+@media(max-width:920px){#convertPane .submit{position:static}}
+@media(max-width:680px){
+ #convertPane .desk:has(#picWork:not([hidden])){flex:auto;min-height:375px}
+ #picList{max-height:210px}
+ #picArt{width:175px;margin-bottom:9px}
+ .picPair,.picNumbers{gap:6px}
+ .picPair figcaption{font-size:12px}
+ .picPair figcaption select{padding:0}
+ #convertPane .waiting button{padding:0 10px}
+}
+
+#clipSource{background:#101216}
+#clipOptions .picTitle{margin-bottom:4px}
+#clipOptions .plain{color:var(--brand);font-size:12px;padding:5px 0;height:auto;white-space:normal}
+#clipOptions p{margin:9px 0}
+.clipTimes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:13px}
+.clipTimes .textField{margin:6px 0 1px}
+.clipTimes input{width:100%;min-width:0}
+#clipNotice{color:var(--check)}
+#clipNotice.problem{color:var(--bad)}
+#clipOptions .picOption select{padding-inline:9px}

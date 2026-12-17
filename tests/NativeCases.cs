@@ -12,7 +12,8 @@ namespace PackLens {
         public string[] files,volumes;
         public long size,start;
         public int reserve;
-        public bool nested,cancel;
+        public bool nested,cancel,verify,compare;
+        public string hash;
     }
     internal static class NativeCases {
         static void Check(bool ok,string label){
@@ -44,9 +45,19 @@ namespace PackLens {
                                 job.Notify=info=>{if(job.Written>0 && job.Written<job.Total)token.Cancel();};
                                 Thread.Sleep(140);
                             }
-                            var outInfo=Extractor.Run(input,job,root,t.reserve,t.nested);
-                            Check(Directory.Exists(Path.Combine(root,outInfo.output)),"missing output");
-                            Check(outInfo.bytes==job.Written,"byte count mismatch");
+                            if(t.verify){
+                                int files=Directory.GetFiles(root).Length;
+                                var result=Extractor.Verify(input,job,t.compare);
+                                Check(before==Directory.GetDirectories(root).Length && files==Directory.GetFiles(root).Length,
+                                    "verification wrote output");
+                                Check(result.bytes==job.Written && result.count>0 && result.sha256==t.hash,"verification mismatch");
+                                if(t.compare)Check(result.hashes.Length==result.count && result.hashes.All(v=>v.Length==64),
+                                    "missing member hash");
+                            }else{
+                                var outInfo=Extractor.Run(input,job,root,t.reserve,t.nested);
+                                Check(Directory.Exists(Path.Combine(root,outInfo.output)),"missing output");
+                                Check(outInfo.bytes==job.Written,"byte count mismatch");
+                            }
                         }catch(OperationCanceledException){failure="cancelled";}
                         catch(IOException e){failure=e.Message;}
                         if(t.expect==null)Check(failure==null,t.name+" failed "+failure);

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { makeZip,example } from './fixtures.mjs';
 import { readFileSync,writeFileSync,mkdtempSync,readdirSync } from 'node:fs';
 import { resolve,join } from 'node:path';
@@ -53,6 +54,14 @@ local('escape',makeZip([{path:'../escape',data:'b'}]),{expect:'文件名'});
 local('link',makeZip([{path:'link',mode:0o120777,data:'../x'}]),{expect:'特殊文件'});
 local('duplicate',makeZip([{path:'A',data:'x'},{path:'a',data:'y'}]),{expect:'重名'});
 local('bomb',makeZip([{path:'bomb',data:'x',fakeSize:1024**3}]),{expect:'倍率'});
+// Reopen a covered ZIP, password-protected 7z, RARs and ZIP64 without a destination.
+for(const t of tests.filter(t=>['海风港.zip','island.7z','correct.7z','rar5.rar','rar4.rar','zip64.zip',
+    'corrupt.zip','cancel.zip','mid-write-cancel.zip'].includes(t.name))){
+  const payload=readFileSync(t.files[0]).subarray(t.start||0,(t.start||0)+t.size);
+  tests.push({...t,verify:true,hash:createHash('sha256').update(payload).digest('hex')});
+}
+const withEmpty=makeZip([{path:'目录/a',data:'a'},{path:'目录/空',data:''}]);
+local('verify-zero',withEmpty,{verify:true,compare:true,hash:createHash('sha256').update(withEmpty).digest('hex')});
 const set=data('test.json',JSON.stringify(tests));
 execFileSync(exe,[resolve('vendor/native7z/7z.dll'),set],{cwd:dir,stdio:'inherit',windowsHide:true,timeout:60000});
 const verify=p=>readFileSync(join(dir,p));

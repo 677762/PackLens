@@ -32,7 +32,37 @@ const drop=async names=>{
 const input=async(id,files)=>{await p.setInputFiles('#'+id,files);await idle();};
 try{
   await p.goto(pathToFileURL(resolve('dist/index.html')).href);
-  assert.equal(await p.locator('#modules button').count(),3);
+  assert.equal(await p.locator('#modules button').count(),6);
+  assert.ok(await p.isVisible('#assistPane'));await shot('assist');
+  await press('collapse');assert.ok(await p.isHidden('#module-make span'));await press('collapse');
+  await input('picker','examples/改后缀.dat');
+  assert.match(await p.innerText('#assistPane'),/建议 .zip/);
+  assert.equal(await p.getAttribute('#assistPane [data-key=state]','data-state'),'pass');
+  await shot('assist-result');await p.click('#assistPane [data-action=rename]');await idle();
+  assert.equal(await p.inputValue('#suffix'),'zip');
+  await press('module-verify');await input('picker','examples/海风港.mp4');
+  assert.equal(await p.getAttribute('#verifyPane [data-key=state]','data-state'),'pass');
+  const digest=await p.innerText('#verifyPane output');
+  assert.equal(digest.length,64);
+  await p.fill('#verifyPane .digest input',digest.toUpperCase());
+  assert.equal(await p.getAttribute('#verifyPane [data-key=match]','data-state'),'pass');
+  await shot('verified');await p.click('#verifyPane [data-key=whole]');await idle();
+  assert.notEqual(digest,await p.innerText('#verifyPane output'));
+  await input('picker','tests/fixtures/signal.png');
+  await p.fill('#verifyPane .digest input',digest);
+  assert.equal(await p.getAttribute('#verifyPane [data-key=match]','data-state'),'fail');
+  await input('picker','examples/海风港.7z');
+  assert.match(await p.innerText('#verifyPane'),/校验通过/);
+  const broken=Buffer.from(readFileSync('examples/改后缀.dat'));
+  broken[80]^=1;
+  await input('picker',{name:'内容损坏.zip',mimeType:'application/zip',buffer:broken});
+  assert.equal(await p.getAttribute('#verifyPane [data-key=state]','data-state'),'fail');
+  await input('picker','tests/fixtures/locked.7z');
+  assert.ok(await p.isVisible('#verifyPane [data-key=unlock]'));
+  await p.fill('#verifyPane input[type=password]','test-code');
+  await p.click('#verifyPane [data-key=unlock] button');await idle();
+  assert.equal(await p.getAttribute('#verifyPane [data-key=state]','data-state'),'pass');
+  await p.reload();
   await press('module-make');await shot('make');
   await drop(['小船.01.dat','港口.txt']);
   assert.equal(await p.locator('#makeList .line').count(),2);
@@ -44,6 +74,7 @@ try{
   await p.fill('#makeName','海风港');
   const png=await download('makeSubmit');
   assert.equal(png.name,'海风港.png');
+  assert.match(await p.innerText('#checkSummary'),/校验通过 1 \/ 1/);
   const {archives:[pack]}=await scanFile(new Blob([png.data]));
   assert.equal(pack.carrier,'PNG');assert.equal(pack.count,2);
   assert.deepEqual(png.data.subarray(0,pack.start),readFileSync('tests/fixtures/signal.png'));
@@ -66,7 +97,10 @@ try{
   await press('makeClear');await press('defaultCover');
   await input('picker',{name:'整包.zip',mimeType:'application/zip',buffer:readFileSync('examples/改后缀.dat')});
   assert.ok(await p.isChecked('#reuse'));
+  await press('autoVerify');
   const restored=await download('makeSubmit');
+  assert.match(await p.innerText('#checkSummary'),/未启用/);
+  await press('autoVerify');
   const bundle=await scanFile(new Blob([restored.data]));
   assert.deepEqual(Buffer.from(await bundle.archives[0].blob.arrayBuffer()),readFileSync('examples/改后缀.dat'));
   await press('makeClear');await press('format-png');assert.ok(await p.isDisabled('#makeSubmit'));
@@ -103,6 +137,8 @@ try{
   assert.ok(await p.isChecked('#reuse'));assert.match(await p.innerText('#makeProfile'),/换封面/);
   await press('toggleFormats');await press('makeSubmit');
   assert.equal(await p.locator('#planFiles button').count(),6);
+  assert.equal(await p.locator('#planFiles [data-state=pass]').count(),6);
+  await shot('six');
   await p.evaluate(()=>{window.showDirectoryPicker=async()=>navigator.storage.getDirectory();});
   await press('makeSaveAll');
   assert.match(await p.innerText('#makeNote'),/已保存 6/);
@@ -138,9 +174,14 @@ try{
   }
   console.log('PASS old cover replacement, five media decoders and six byte checks');
   await press('theme');
+  await press('module-assist');await input('picker','examples/海风港.mp4');
+  await press('module-verify');await input('picker','examples/改后缀.dat');
   for(const width of [1024,830,390,330]){
     await p.setViewportSize({width,height:width>680?590:780});
-    for(const id of ['make','rename','analyze']){
+    if(width>680){
+      await press('collapse');assert.ok(await p.isVisible('#module-verify span'));
+    }
+    for(const id of ['assist','verify','make','rename','analyze','convert']){
       await press('module-'+id);
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),id+' overflow '+width);
       if(width===390||width===830)await shot(id+width);

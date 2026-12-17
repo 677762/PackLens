@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -56,6 +57,7 @@ namespace PackLens {
         sealed class Payload : Stream {
             readonly Output[] outputs;
             readonly CancellationToken token;
+            internal SHA256 Digest;
             long used;
             internal Payload(Output[] dest,CancellationToken stop){outputs=dest;token=stop;}
             public override bool CanRead{get{return false;}}
@@ -66,6 +68,7 @@ namespace PackLens {
             public override void Flush(){}
             public override void Write(byte[] buffer,int offset,int count){
                 token.ThrowIfCancellationRequested();
+                if(Digest!=null)Digest.TransformBlock(buffer,offset,count,null,0);
                 foreach(var output in outputs)output.Write(buffer,offset,count);
                 used+=count;
             }
@@ -94,6 +97,10 @@ namespace PackLens {
         internal static string Create(string dir,string name,string[] paths,long[] sizes,long[] times,
                 string[] members,byte[] cover,bool reuse,int reserve,CancellationToken token,Action<long> progress){
             return CreateMany(dir,new[]{name},paths,sizes,times,members,new[]{cover},reuse?"zip":null,reserve,token,progress)[0];
+        }
+        static string FinishHash(SHA256 digest){
+            digest.TransformFinalBlock(new byte[0],0,0);
+            return BitConverter.ToString(digest.Hash).Replace("-","").ToLowerInvariant();
         }
         static bool Movie(byte[] b){
             bool moov=false,mdat=false;
@@ -127,9 +134,10 @@ namespace PackLens {
             }
         }
         internal static string[] CreateMany(string dir,string[] names,string[] paths,long[] sizes,long[] times,
-                string[] members,byte[][] covers,string original,int reserve,CancellationToken token,Action<long> progress,long start=0){
+                string[] members,byte[][] covers,string original,int reserve,CancellationToken token,Action<long> progress,long start=0,string[] hashes=null){
             Validate(paths,sizes,times);
             CheckMembers(members,paths.Length);
+            if(hashes!=null && hashes.Length!=paths.Length+1)throw new IOException("校验清单不完整。");
             bool reuse=original!=null;
             if(reuse&&(paths.Length!=1||!(new[]{"zip","7z","rar"}).Contains(original)))
                 throw new IOException("请只选择一个可复用的原包。");
@@ -157,31 +165,38 @@ namespace PackLens {
                     outputs[i]=new Output(dir,names[i],caps[i]);
                     if(covers[i]!=null)outputs[i].Write(covers[i],covers[i].Length);
                 }
-                using(var payload=new Payload(outputs,token))
-                using(var zip=reuse?null:new ZipArchive(payload,ZipArchiveMode.Create,true,Encoding.UTF8)){
-                    for(int i=0;i<paths.Length;i++){
-                        token.ThrowIfCancellationRequested();
-                        using(var src=new FileStream(paths[i],FileMode.Open,FileAccess.Read,FileShare.Read,65536,FileOptions.SequentialScan)){
-                            CheckSource(paths[i],sizes[i],times[i]);
-                            if(start>0)src.Position=start;
-                            var entry=reuse?null:zip.CreateEntry(members[i],CompressionLevel.Fastest);
-                            var stamp=File.GetLastWriteTime(paths[i]);
-                            if(entry!=null&&stamp.Year>=1980&&stamp.Year<=2107)entry.LastWriteTime=stamp;
-                            using(var item=reuse?null:entry.Open()){
-                                int n;
-                                while((n=src.Read(buffer,0,buffer.Length))>0){
-                                    token.ThrowIfCancellationRequested();
-                                    if(read>=next){
-                                        if(disk.AvailableFreeSpace<reserve*Storage.GiB+Math.Min(cap,10*1024*1024L*outputs.Length))
-                                            throw new IOException("可用空间低于保护线，已停止制作。");
-                                        next=read+8*1024*1024;
+                // Hash the exact byte streams entering the compressor and leaving it, before fan-out.
+                using(var digest=hashes==null?null:SHA256.Create())
+                using(var payload=new Payload(outputs,token){Digest=digest}){
+                    using(var zip=reuse?null:new ZipArchive(payload,ZipArchiveMode.Create,true,Encoding.UTF8)){
+                        for(int i=0;i<paths.Length;i++){
+                            token.ThrowIfCancellationRequested();
+                            using(var src=new FileStream(paths[i],FileMode.Open,FileAccess.Read,FileShare.Read,65536,FileOptions.SequentialScan)){
+                                CheckSource(paths[i],sizes[i],times[i]);
+                                if(start>0)src.Position=start;
+                                var entry=reuse?null:zip.CreateEntry(members[i],CompressionLevel.Fastest);
+                                var stamp=File.GetLastWriteTime(paths[i]);
+                                if(entry!=null&&stamp.Year>=1980&&stamp.Year<=2107)entry.LastWriteTime=stamp;
+                                using(var sourceHash=hashes==null||reuse?null:SHA256.Create())
+                                using(var item=reuse?null:entry.Open()){
+                                    int n;
+                                    while((n=src.Read(buffer,0,buffer.Length))>0){
+                                        token.ThrowIfCancellationRequested();
+                                        if(read>=next){
+                                            if(disk.AvailableFreeSpace<reserve*Storage.GiB+Math.Min(cap,10*1024*1024L*outputs.Length))
+                                                throw new IOException("可用空间低于保护线，已停止制作。");
+                                            next=read+8*1024*1024;
+                                        }
+                                        if(sourceHash!=null)sourceHash.TransformBlock(buffer,0,n,null,0);
+                                        (item??payload).Write(buffer,0,n);read+=n;
+                                        if(read==n||watch.ElapsedMilliseconds>80){progress(read);watch.Restart();}
                                     }
-                                    (item??payload).Write(buffer,0,n);read+=n;
-                                    if(read==n||watch.ElapsedMilliseconds>80){progress(read);watch.Restart();}
+                                    if(sourceHash!=null)hashes[i+1]=FinishHash(sourceHash);
                                 }
                             }
                         }
                     }
+                    if(digest!=null)hashes[0]=FinishHash(digest);
                 }
                 token.ThrowIfCancellationRequested();
                 if(read!=total)throw new IOException("源文件长度异常，已停止制作。");

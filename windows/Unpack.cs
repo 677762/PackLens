@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Security.Cryptography;
 using System.Linq;
 using System.Threading;
 using System.Collections.Generic;
@@ -7,7 +8,7 @@ using System.Runtime.InteropServices;
 
 namespace PackLens {
     internal sealed class Entry {
-        internal string Path;
+        internal string Path,Hash;
         internal long Size;
         internal bool Directory,Done;
     }
@@ -16,6 +17,9 @@ namespace PackLens {
         public int count,archives;
         public string output;
         public bool locked;
+        public string sha256;
+        public string[] members,hashes;
+        public long[] lengths;
     }
     [ComVisible(true),ClassInterface(ClassInterfaceType.None)]
     public sealed class Extractor : IOpening, IVolumes, IPassword, IExtraction, ISink, IDisposable {
@@ -29,7 +33,9 @@ namespace PackLens {
         internal long Bytes,Largest;
         internal bool Locked;
         bool passwordRequested;
-        FileStream current;
+        Stream current;
+        bool verifying,compare;
+        SHA256 itemHash;
         Stage stage;
         Entry entry;
         long offset;
@@ -38,7 +44,7 @@ namespace PackLens {
             reader=Seven.Reader(src.Format);
         }
         public void Dispose(){
-            try{if(current!=null)current.Dispose();}
+            try{if(itemHash!=null)itemHash.Dispose();if(current!=null)current.Dispose();}
             finally{try{reader.Close();}finally{Marshal.FinalReleaseComObject(reader);}}
         }
         int Poll(){try{job.Check();return 0;}catch(Exception e){return job.Fail(e);}}
@@ -149,7 +155,13 @@ namespace PackLens {
                 entry=Entries[(int)index];offset=0;
                 if(entry.Done)throw new IOException("重复条目。");
                 job.Current=entry.Path;
-                if(entry.Directory)stage.DirectoryFor(entry.Path);
+                if(verifying){
+                    if(!entry.Directory){
+                        if(compare)itemHash=SHA256.Create();
+                        current=Stream.Null;sink=this;
+                    }
+                }
+                else if(entry.Directory)stage.DirectoryFor(entry.Path);
                 else{current=stage.NewFile(entry.Path);sink=this;}
                 return 0;
             }catch(Exception e){return job.Fail(e);}
@@ -162,8 +174,11 @@ namespace PackLens {
                     int amount=(int)Math.Min(size-at,scratch.Length);
                     job.CheckSpace(amount);
                     Marshal.Copy(new IntPtr(bytes.ToInt64()+at),scratch,0,amount);
+                    if(itemHash!=null)itemHash.TransformBlock(scratch,0,amount,null,0);
                     current.Write(scratch,0,amount);
-                    at+=amount;offset+=amount;job.Written+=amount;job.Tick(false);
+                    at+=amount;offset+=amount;job.Written+=amount;
+                    // Report the start of decoding even if the digest just reported progress.
+                    job.Tick(verifying && job.Written==amount);
                 }
                 if(done!=IntPtr.Zero)Marshal.WriteInt32(done,(int)size);
                 return 0;
@@ -180,6 +195,9 @@ namespace PackLens {
                 }
                 if(entry==null)return 0;
                 if(offset!=entry.Size)throw new IOException("解压后长度与声明不符。");
+                if(itemHash!=null){
+                    entry.Hash=Finish(itemHash);itemHash.Dispose();itemHash=null;
+                }
                 entry.Done=true;job.Completed++;entry=null;job.Tick(false);
                 return 0;
             }catch(Exception e){return job.Fail(e);}
@@ -193,6 +211,51 @@ namespace PackLens {
             finally{if(current!=null){current.Dispose();current=null;}}
             job.Check();
             if(rc!=0 || Entries.Any(e=>!e.Done))throw new IOException("解压未完成，已撤销本次输出。");
+        }
+        static string Finish(SHA256 hash){
+            hash.TransformFinalBlock(new byte[0],0,0);
+            return BitConverter.ToString(hash.Hash).Replace("-","").ToLowerInvariant();
+        }
+        // The range and file handles are validated by PackageSource.Open. No staging directory
+        // or output paths are created for a test. Feed the actual decoder to a discard sink.
+        internal static string HashRange(PackageSource source,Work job){
+            if(source.Files.Count!=1||source.Tail!=null||source.Volumes!=null)
+                throw new IOException("请使用完整单文件校验。");
+            var input=source.Files[0];input.Position=source.Start;
+            long left=source.Length;
+            var block=new byte[1024*1024];
+            using(var hash=SHA256.Create()){
+                while(left>0){
+                    job.Check();
+                    int n=input.Read(block,0,(int)Math.Min(left,block.Length));
+                    if(n<=0)throw new IOException("文件读取不完整。");
+                    hash.TransformBlock(block,0,n,null,0);left-=n;
+                    job.Written=source.Length-left;job.Total=source.Length;job.Tick(false);
+                }
+                job.Check(); job.Written=job.Total=0;
+                return Finish(hash);
+            }
+        }
+        internal static UnpackResult Verify(PackageSource source,Work job,bool compare,bool quick=false){
+            string digest=HashRange(source,job);
+            using(var extract=new Extractor(source,job,""){verifying=true,compare=compare}){
+                extract.Inspect();
+                if(quick && extract.Bytes>256L*1024*1024)
+                    throw new IOException("展开后超过 256 MiB，请转到完整性校验。");
+                if(compare && extract.Entries.Count>1000)throw new IOException("与打包清单中的数量不符。");
+                extract.Decode(null);
+                job.Check();
+                if(job.Written!=job.Total||job.Completed!=job.Count)throw new IOException("内容校验未完成。");
+                var files=extract.Entries.Where(e=>!e.Directory).ToList();
+                var result=new UnpackResult{bytes=extract.Bytes,count=files.Count,sha256=digest};
+                if(compare){
+                    if(files.Count!=extract.Entries.Count)throw new IOException("包内存在额外目录。");
+                    result.members=files.Select(e=>e.Path.Replace('\\','/')).ToArray();
+                    result.lengths=files.Select(e=>e.Size).ToArray();
+                    result.hashes=files.Select(e=>e.Hash).ToArray();
+                }
+                job.Tick(true);return result;
+            }
         }
         static string Kind(string path){
             var b=new byte[8];

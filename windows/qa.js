@@ -17,6 +17,16 @@
     log.push($('facts').innerText);
     await press('target');
     if($('jobCount').textContent==='1' && $('jobs').innerText.includes('locked.7z')){
+      $('sendTo').value='verify';$('sendTo').dispatchEvent(new Event('change'));await wait(idle);
+      const unlock=$('verifyPane').querySelector('[data-key=unlock]');
+      check(!unlock.hidden,'protected archive cannot pass without password');
+      for(const value of ['bad-password','test-code']){
+        unlock.querySelector('input').value=value;unlock.querySelector('button').click();await wait(idle);
+        check(!unlock.querySelector('input').value,'password retained');
+        check(unlock.hidden===(value==='test-code'),'password retry status');
+      }
+      check($('verifyPane').querySelector('[data-key=state]').dataset.state==='pass','protected archive check');
+      await press('module-analyze');
       $('unpack').click();
       const field=()=>$('directList').querySelector('input[type=password]');
       await wait(()=>field());
@@ -60,15 +70,16 @@
       await wait(()=>$('directDlg').open&&!$('directStart').disabled);
       check($('driveList').children.length>0,'drives');
       check($('directList').querySelectorAll('input:checked').length===4,'native plan');
-      const floor=$('otherFloor');
-      floor.value='100000';floor.dispatchEvent(new Event('input'));
+      // The isolated QA directory can be on either the system or a data drive.
+      const floors=[$('sysFloor'),$('otherFloor')],defaults=floors.map(f=>f.value);
+      floors.forEach(f=>{f.value='100000';f.dispatchEvent(new Event('input'));});
       check($('directStart').disabled,'disk reserve');
       $('directStop').click();await wait(idle);
       await press('restore');
       check(status().includes('失败 1'),'restore reserve');
       $('disks').click();
       await wait(()=>$('directDlg').open && $('directList').querySelectorAll('input:checked').length===4);
-      floor.value='20';floor.dispatchEvent(new Event('input'));
+      floors.forEach((f,i)=>{f.value=defaults[i];f.dispatchEvent(new Event('input'));});
       await wait(()=>!$('directStart').disabled);
       check(!$('directStart').disabled,'restored capacity');
       $('directStop').click();await wait(idle);

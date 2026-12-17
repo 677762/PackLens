@@ -36,12 +36,14 @@ export function renameModule({run,progress,status,send,renamed,refresh}){
       showName('afterName',base,next.slice(base.length));$('renameSubmit').disabled=false;
     }catch(e){note(e.message,true);}
   }
-  function add(inputs){
+  function add(inputs,signal,settings={}){
     if(inputs.length!==1||inputs[0].path?.includes('/')||inputs[0].webkitRelativePath?.includes('/')){
       const msg='请一次拖入一个文件，不要拖入文件夹。';
       note(msg,true);throw Error(msg);
     }
-    file=inputs[0].file||inputs[0];update();status('已选择 '+file.name);
+    file=inputs[0].file||inputs[0];
+    if(settings.suffix)$('suffix').value=settings.suffix;
+    update();status('已选择 '+file.name);
   }
   async function apply(signal){
     const name=target(),old=file,original=!copy();
