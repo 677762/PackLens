@@ -85,5 +85,5 @@ export function renameModule({run,progress,status,send,renamed,refresh}){
   $('renameGo').onclick=()=>send('analyze',created?.file);
   update();
   return {id:'rename',title:'更改后缀名',icon:'rename',panel:'renamePane',output:'renameOutput',
-    hint:'每次处理一个文件',single:true,importItems:add};
+    hint:'每次处理一个文件',single:true,importItems:add,renamed(old){if(file===old){file=null;update();}}};
 }

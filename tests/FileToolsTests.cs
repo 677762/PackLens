@@ -15,9 +15,48 @@ namespace PackLens {
             catch(IOException ex){Require(ex.Message.Contains(hint),ex.Message);return;}
             throw new Exception("expected failure "+hint);
         }
+        static void TestOrganizer(string dir){
+            var org=new Organizer();
+            var token=CancellationToken.None;
+            Action<long> idle=n=>{};
+            var paths=new[]{"A.dat","B.dat"}.Select(n=>Path.Combine(dir,n)).ToArray();
+            File.WriteAllText(paths[0],"01");File.WriteAllText(paths[1],"02");
+            var scan=new Request{op="organizeInfo",sizes=paths.Select(p=>new FileInfo(p).Length).ToArray(),
+                times=paths.Select(p=>new DateTimeOffset(File.GetLastWriteTimeUtc(p)).ToUnixTimeMilliseconds()).ToArray()};
+            var info=org.Run(paths,scan,token,idle);
+            scan.members=(string[])info.GetType().GetProperty("keys").GetValue(info);
+            scan.op="batchNames";scan.names=new[]{"B.dat","A.dat"};
+            foreach(int step in new[]{250,750}){
+                using(var cancel=new CancellationTokenSource()){
+                    try{
+                        org.Run(paths,scan,cancel.Token,n=>{if(n>=step)cancel.Cancel();});
+                        throw new Exception("rename ignored cancellation");
+                    }catch(OperationCanceledException){}
+                }
+                Require(File.ReadAllText(paths[0])=="01"&&File.ReadAllText(paths[1])=="02","partial rename");
+                Require(!Directory.GetFiles(dir,"*.partial").Any(),"rename staging leak");
+            }
+            org.Run(paths,scan,token,idle);
+            Require(File.ReadAllText(paths[0])=="02"&&File.ReadAllText(paths[1])=="01","swap failed");
+            var undo=new Request{op="undoBatch"};
+            org.Run(new string[0],undo,token,idle);
+            Require(File.ReadAllText(paths[0])=="01"&&File.ReadAllText(paths[1])=="02","swap undo failed");
+            scan.names=new[]{"a.dat","B.dat"};
+            org.Run(paths,scan,token,idle);
+            Require(Directory.GetFiles(dir).Select(p=>Path.GetFileName(p)).Contains("a.dat"),"case only");
+            org.Run(new string[0],undo,token,idle);
+            var stamp=File.GetLastWriteTimeUtc(paths[1]);
+            File.Move(paths[1],Path.Combine(dir,"backup.dat"));
+            File.WriteAllText(paths[1],"02");File.SetLastWriteTimeUtc(paths[1],stamp);
+            ExpectFailure(()=>org.Run(paths,scan,token,idle),"替换");
+            var guard=new Recycle.Guard{Validate=()=>{throw new IOException();}};
+            Require(guard.PreDeleteItem(0,IntPtr.Zero)<0&&guard.PreDeleteItem(128,IntPtr.Zero)<0,"missing recycle guard");
+            Console.WriteLine("PASS two-phase rollback, swap, case-only rename, undo, replaced file and recycle guard");
+        }
         static void Main(string[] args){
             string dir=Path.Combine(Environment.CurrentDirectory,"file-tools-test-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
+            TestOrganizer(dir);
             var cover=File.ReadAllBytes(args[0]);
             var original=new byte[3*1024*1024+100];
             new Random(52).NextBytes(original);
@@ -27,6 +66,17 @@ namespace PackLens {
             File.WriteAllText(paths[2],new string('文',15000));
             var sizes=paths.Select(p=>new FileInfo(p).Length).ToArray();
             var times=paths.Select(p=>new DateTimeOffset(File.GetLastWriteTimeUtc(p)).ToUnixTimeMilliseconds()).ToArray();
+            var split=new Request{op="splitFile",name=Path.GetFileName(paths[0]),size=1100000,sizes=new[]{sizes[0]},times=new[]{times[0]}};
+            using(var cancel=new CancellationTokenSource()){
+                var before=Directory.GetFileSystemEntries(dir).OrderBy(p=>p).ToArray();
+                ExpectFailure(()=>FileParts.Run(new[]{paths[0]},split,dir,100000,cancel.Token,n=>{}),"保护线");
+                try{
+                    FileParts.Run(new[]{paths[0]},split,dir,0,cancel.Token,n=>{if(n>350)cancel.Cancel();});
+                    throw new Exception("split ignored cancellation");
+                }catch(OperationCanceledException){}
+                Require(before.SequenceEqual(Directory.GetFileSystemEntries(dir).OrderBy(p=>p)),"split staging leak");
+                Console.WriteLine("PASS split low space and cancellation after first part");
+            }
             var members=new[]{"数据/点.01.dat","数据/empty","alpha/text.txt"};
             Action<long> noProgress=n=>{};
             var token=CancellationToken.None;

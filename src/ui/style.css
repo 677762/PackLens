@@ -595,3 +595,107 @@ dialog pre{font-size:12px;margin-top:10px}
  #shPair button{font-size:12px;padding:0 7px}
  #shArt{max-height:100px;margin-bottom:12px}
 }
+
+/* File tools share the same navigation, preview area and bottom action. */
+.organize .settingsBody{padding-block:16px}
+.organize .settingsBody h2{margin-bottom:12px}
+.organize .settingsBody p{margin-top:16px}
+.organize .settingsBody label{display:block;font-size:13px;color:var(--muted);margin-top:15px;flex:1;min-width:0}
+.organize label input:not([type=checkbox]),.organize label select{
+ display:block;margin-top:6px;width:100%;padding-inline:10px;height:38px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:7px}
+.organize .submit{position:sticky;bottom:0;display:grid;gap:8px;padding-block:12px}
+.organize .waiting .row,#ptPresets{justify-content:center;flex-wrap:wrap}
+.modeGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.modeGrid button{height:39px}
+.modeGrid button[aria-pressed=true]{color:var(--brand);background:var(--tint);border-color:var(--main);font-weight:600}
+.workArt{display:flex;align-items:center;justify-content:center;gap:13px;color:var(--brand);padding:25px 36px;
+ background:radial-gradient(circle,color-mix(in srgb,var(--brand) 25%,transparent) 1px,transparent 1.4px) center/15px 15px;margin-bottom:15px}
+.workArt span{background:var(--pane);border:1px solid var(--brand);border-radius:9px;box-shadow:0 6px 0 var(--tint);padding:12px 14px;font-weight:600}
+.workArt>span:last-child,.workArt>div span,.settings p.safeNote{color:var(--check);border-color:var(--check)}
+.workArt .ic{width:24px;height:24px}
+.workArt i{display:flex}
+.partArt>div{display:grid;gap:6px}
+.partArt>div span{padding:2px 16px;border-radius:6px;font-size:12px;box-shadow:none}
+#ptEmpty:has(+div) .partArt{margin-bottom:8px}
+#partsPane:has(#ptJoin[aria-pressed=true]) .workArt{flex-direction:row-reverse}
+#bnExample,.measure{border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:12px;color:var(--brand)}
+#bnRules[inert],#bnModes[inert]{opacity:.6}
+#bnWork,#ptWork,.fileScroll{min-height:0;flex:1}
+#bnWork,#ptWork{display:flex;flex-direction:column}
+.fileScroll{overflow:auto}
+.listCap{padding:6px 0 6px 10px;background:var(--pane);font-size:12px;color:var(--muted);border-radius:7px}
+.listCap b{flex:1;font-weight:500}
+.listCap b:first-child{padding-right:60px}
+.listCap:has(#bnSort[hidden]) b:first-child{padding-right:0}
+.listCap button{font-size:12px;height:25px;color:var(--brand)}
+.bnLine,.ptLine{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr) 31px;gap:10px;align-items:center;padding:10px 2px 10px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.bnLine b,.duGroup b,.fileCard b{font-size:14px;font-weight:550}
+.bnLine small,.duGroup small,.fileCard small{display:block;margin-top:3px;font-size:12px;overflow-wrap:anywhere}
+.bnLine>.ic,.bnLine>b{color:var(--muted)}
+.bnLine .changed,.opResult{color:var(--check)}
+.bnLine .failure,.opResult.problem{color:var(--bad)}
+.opResult{border-top:1px solid var(--line);font-size:13px;justify-content:space-between;margin-top:10px;padding-top:10px;overflow-wrap:anywhere}
+#opItems{overflow:auto;max-height:36vh;font-size:13px;list-style:none;border:1px solid var(--line);background:var(--bg);padding:6px 12px;border-radius:7px}
+#opItems li{padding:6px 0;overflow-wrap:anywhere}
+#opItems li+li{border-top:1px solid var(--line)}
+.measure{display:flex;flex-direction:column;gap:6px;padding:18px;margin-bottom:16px;color:var(--muted);font-size:13px}
+.measure strong{font-size:30px;font-weight:650;line-height:1.25;color:var(--brand)}
+#duPick,#duReset{width:100%}
+#duReset{margin-top:5px}
+.duGroup{border:1px solid var(--line);border-radius:9px;margin-bottom:13px;overflow:hidden}
+.duGroup>.row{justify-content:space-between;padding:10px 14px;background:var(--pane);color:var(--brand);flex-wrap:wrap}
+.duGroup label{display:grid;align-items:center;gap:12px;grid-template-columns:auto minmax(0,1fr) auto;border-top:1px solid var(--line);padding:12px;cursor:pointer;overflow-wrap:anywhere}
+.duGroup label:hover,.bnLine:hover,.ptLine:hover{background:var(--pane)}
+.duGroup input{width:17px;height:17px;accent-color:var(--main)}
+.duGroup label>span{color:var(--check);font-size:12px}
+.duGroup .picked>span{color:var(--warm)}
+.duGroup .picked{background:color-mix(in srgb,var(--warm) 5%,transparent)}
+.noCopies{margin:15% auto;text-align:center;color:var(--muted)}
+.noCopies .ic{color:var(--check);width:48px;height:48px}
+.noCopies h2{margin:12px 0;color:var(--text)}
+.fileCard{display:flex;align-items:center;gap:14px;background:var(--pane);border:1px solid var(--line);padding:13px;border-radius:9px;overflow-wrap:anywhere}
+.fileCard .ic{width:32px;height:32px;color:var(--brand)}
+#ptBar{display:flex;gap:3px;height:11px;margin-top:20px}
+#ptBar span{background:var(--main);border-radius:3px;flex-basis:0}
+#ptBar span:nth-child(even){background:var(--check)}
+#ptSummary{color:var(--muted);font-size:13px;margin:13px 0}
+#ptPresets{margin-top:12px;gap:5px}
+#ptPresets button{flex:1;font-size:12px;padding:0 7px;height:30px}
+#ptOptions label+label{flex:0 0 85px}
+.ptLine{display:flex;justify-content:space-between;font-size:13px}
+.ptLine span{flex:1}
+@media(min-width:681px) and (max-height:800px){
+ #rail .brand{height:54px}
+ #modules button{height:36px}
+ #modules .toolGroup{gap:3px}
+ #modules .toolGroup+.toolGroup{margin-top:10px}
+}
+@media(min-width:681px) and (max-height:660px){
+ #modules button{height:31px}
+ #modules .toolGroup{gap:2px}
+ #modules .toolGroup+.toolGroup{margin-top:6px}
+ #modules .toolGroup h2{margin:0}
+ .organize .settingsBody{padding-block:11px}
+ .organize .settingsBody label,.organize .settingsBody p{margin-top:9px}
+}
+@media(min-width:681px){
+ #stage:has(.organize:not([hidden])){height:100dvh}
+ #workspace:has(.organize:not([hidden])){flex:1;min-height:0}
+ .toolPane.organize{min-height:0;grid-template-rows:minmax(0,1fr)}
+ .organize .settingsBody{min-height:0;overflow:auto}
+ .organize .settings{overflow:auto}
+ .organize .waiting{justify-content:safe center}
+}
+@media(max-width:680px){.organize .submit{position:static}}
+@media(max-width:680px){
+ .organize .desk:has(.fileScroll:not([hidden])){min-height:350px}
+ .organize .desk{max-height:65vh}
+ .workArt{padding:13px 8px;margin-bottom:12px;gap:8px}
+ .workArt span{padding:10px 7px;font-size:13px}
+ .organize .waiting button{padding-inline:9px;font-size:13px}
+ .bnLine{gap:5px;padding-left:3px}
+ .bnLine b,.duGroup b{font-size:13px}
+ .duGroup label{gap:7px;padding:9px}
+ .opResult{flex-wrap:wrap}
+ .listCap b:first-child{padding-right:49px}
+}

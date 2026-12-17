@@ -1,19 +1,29 @@
-# PackLens 0.12.0
+# PackLens 0.13.0
 
-PackLens 在本机压缩文件、转换图片和动图、识别文件、打包、校验、解压和更改文件后缀。打开程序默认进入「智能文件助手」。侧边栏按常用、格式转换、压缩包、文件工具分组，窄窗口可点左下角的按钮展开名称。各模块保留自己的清单与设置，共用本次会话的输出目录。
+PackLens 在本机压缩文件、转换图片和动图、识别文件、打包、校验、解压、批量改名、查找重复文件以及分割和合并文件。打开程序默认进入「智能文件助手」。侧边栏按常用、格式转换、压缩包、文件工具分组，窄窗口可点左下角的按钮展开名称。各模块保留自己的清单与设置，共用本次会话的输出目录。
 
-## 下载 v0.12.0
+## 下载 v0.13.0
 
 Windows 11 x64 用户可直接下载单文件 EXE。需要示例和离线网页时，请下载便携 ZIP 并解压。程序未做代码签名。压缩 MP4 需要 Windows 桌面版和本机单独安装的 FFmpeg 与 FFprobe。
 
 | 使用方式 | 下载 |
 | --- | --- |
-| Windows 11 x64，双击运行 | [单文件 EXE](https://github.com/677762/PackLens/releases/download/v0.12.0/PackLens-v0.12.0-win-x64.exe) |
-| Windows 便携包，含示例、说明、许可和离线网页 | [便携 ZIP](https://github.com/677762/PackLens/releases/download/v0.12.0/PackLens-v0.12.0-win-x64-portable.zip) |
-| 只用浏览器，下载后离线运行 | [离线 HTML](https://github.com/677762/PackLens/releases/download/v0.12.0/PackLens-v0.12.0.html) |
-| 完整源码、测试和构建好的程序 | [完整项目 ZIP](https://github.com/677762/PackLens/releases/download/v0.12.0/PackLens-v0.12.0-source.zip) |
+| Windows 11 x64，双击运行 | [单文件 EXE](https://github.com/677762/PackLens/releases/download/v0.13.0/PackLens-v0.13.0-win-x64.exe) |
+| Windows 便携包，含示例、说明、许可和离线网页 | [便携 ZIP](https://github.com/677762/PackLens/releases/download/v0.13.0/PackLens-v0.13.0-win-x64-portable.zip) |
+| 只用浏览器，下载后离线运行 | [离线 HTML](https://github.com/677762/PackLens/releases/download/v0.13.0/PackLens-v0.13.0.html) |
+| 完整源码、测试和构建好的程序 | [完整项目 ZIP](https://github.com/677762/PackLens/releases/download/v0.13.0/PackLens-v0.13.0-source.zip) |
 
-[版本说明](https://github.com/677762/PackLens/releases/tag/v0.12.0) · [SHA-256 校验文件](https://github.com/677762/PackLens/releases/download/v0.12.0/SHA256SUMS.txt) · [测试报告](docs/TEST_REPORT-v0.12.0.md)
+[版本说明](https://github.com/677762/PackLens/releases/tag/v0.13.0) · [SHA-256 校验文件](https://github.com/677762/PackLens/releases/download/v0.13.0/SHA256SUMS.txt) · [测试报告](docs/TEST_REPORT-v0.13.0.md)
+
+## 新增文件工具
+
+在左侧「文件工具」中点选需要的模块，再拖入文件。批量改名和查重每次最多处理 1,000 个文件。建议先用几份副本试试。
+
+- **批量重命名**　选择自动编号、加前后缀、替换文字或统一后缀名。可先按名称排序。核对预览后确认，文件留在原目录。遇到重名会停止。当前窗口可撤销最近一批成功的改名，关窗后记录失效。改后缀不会转换格式。
+- **重复文件清理**　拖入文件或多个文件夹。列表仅显示内容完全一致的重复组。默认不勾选，可以自己选多余的副本，也可以点「每组保留第一份，勾选其余」。先核对所在目录，再确认移入 Windows 回收站。清理限本机固定磁盘，回收站里的文件仍然占空间。中途取消时，已移入的副本可从回收站还原。
+- **分割与合并**　拖入一个大文件，选每片上限或填写自定义值，点「开始分割」。每片至少设置 1 KB，支持 2 至 999 片。请发送整个输出文件夹，保留所有编号分片和同名的 .packlens.json 校验清单。合并时拖入该文件夹，再点「校验并合并」。缺片会提示文件名，校验不通过不会保存合并结果。分卷压缩包请用「解压分析」。
+
+离线网页支持改名预览和查重。原地改名、撤销、移入回收站需要使用 Windows 版。网页分割合并需要可写入目录的浏览器，限 256 MiB。
 
 ## 智能压缩
 
@@ -113,8 +123,8 @@ GIF 没有声音，每帧最多 256 色。动图太大时，可缩短片段、�
 
 ## 从这里开始
 
-- Windows 11 x64 请双击 **PackLens-v0.12.0-win-x64.exe**。便携包请先完整解压，再打开 **PackLens.exe**。源码包里的可执行文件在 **dist** 目录。需要 .NET Framework 4.8 和 Edge WebView2 Runtime，程序不自动联网安装组件。此版本未做代码签名。运行时会在 %LOCALAPPDATA% 下的 PackLens 目录保存加载器、原生解压组件和 WebView2 配置。
-- 离线网页请双击 **PackLens-v0.12.0.html**，源码包中对应 **dist/index.html**。推荐新版 Edge 或 Chrome。无需启动服务器、安装 Node.js 或联网。
+- Windows 11 x64 请双击 **PackLens-v0.13.0-win-x64.exe**。便携包请先完整解压，再打开 **PackLens.exe**。源码包里的可执行文件在 **dist** 目录。需要 .NET Framework 4.8 和 Edge WebView2 Runtime，程序不自动联网安装组件。此版本未做代码签名。运行时会在 %LOCALAPPDATA% 下的 PackLens 目录保存加载器、原生解压组件和 WebView2 配置。
+- 离线网页请双击 **PackLens-v0.13.0.html**，源码包中对应 **dist/index.html**。推荐新版 Edge 或 Chrome。无需启动服务器、安装 Node.js 或联网。
 - 首次使用可在「解压分析」中点「试用 7z 示例」。左侧会出现海风港任务，右侧预览宝箱。试着在搜索框输入“向导”，勾选唯一结果，再点「批量提取 ZIP」。
 - 桌面快捷方式依赖原来的 EXE 位置。移动便携包后，可右键新位置的 EXE，在“显示更多选项”下选择“发送到 → 桌面快捷方式”。
 
@@ -176,4 +186,4 @@ npm run build
 npm run windows
 ~~~
 
-Windows 命令会同时生成离线网页、图标和 x64 EXE。其他平台只需前两步。更多信息可查看 [开发交接](CODEX_HANDOFF.md)、[技术架构](docs/architecture.md)、[实测报告](docs/TEST_REPORT-v0.12.0.md)、[更新日志](CHANGELOG.md) 和 [第三方组件](THIRD-PARTY.md)。
+Windows 命令会同时生成离线网页、图标和 x64 EXE。其他平台只需前两步。更多信息可查看 [开发交接](CODEX_HANDOFF.md)、[技术架构](docs/architecture.md)、[实测报告](docs/TEST_REPORT-v0.13.0.md)、[更新日志](CHANGELOG.md) 和 [第三方组件](THIRD-PARTY.md)。

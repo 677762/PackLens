@@ -1,15 +1,7 @@
-import { $, node, icon } from './explorer.js';
+import { $, node, icon, decimalBytes } from './explorer.js';
 import { desktop, canWrite, choose, reveal, diskList, outputLabel, defaultFolder, saveImage, writeTool } from './platform.js';
 import { classify, zipRow, outputType, compressedName, checkGoal, videoPlan, sizeLimit, compressBlob } from '../export/compress.js';
 import { recommend, capacity } from '../restore/direct.js';
-
-// Match the decimal units people enter for attachment size limits.
-function bytes(value){
-  if(value<1000)return value+' B';
-  const unit=value>=1e9?'GB':value>=1e6?'MB':'KB';
-  const n=value/({GB:1e9,MB:1e6,KB:1e3})[unit];
-  return Number(n.toFixed(n<10?2:1))+' '+unit;
-}
 
 export function compressModule({run,status,progress,refresh,targetInfo}){
   const rows=[],urls=[];
@@ -23,7 +15,7 @@ export function compressModule({run,status,progress,refresh,targetInfo}){
   const count=()=>rows.reduce((n,r)=>n+(r.items?.length||1),0);
   const summary=(r,size)=>{
     const pct=Math.round((1-size/r.size)*100);
-    return '省下 '+bytes(r.size-size)+' · '+(pct===100?'>99':pct||'<1')+'%';
+    return '省下 '+decimalBytes(r.size-size)+' · '+(pct===100?'>99':pct||'<1')+'%';
   };
   $('shSupport').textContent=desktop?'图片、GIF、MP4 可直接压缩，普通文件和文件夹会打成 ZIP。':
     '支持图片、GIF 和无损 ZIP。压缩 MP4 请使用桌面版。';
@@ -79,7 +71,7 @@ export function compressModule({run,status,progress,refresh,targetInfo}){
     const scroll=list.scrollTop;
     $('shEmpty').hidden=!!rows.length;
     $('shWork').hidden=$('shClear').hidden=!rows.length;
-    $('shCount').textContent=rows.length?count()+' 个文件 · '+bytes(rows.reduce((n,r)=>n+r.size,0)):'';
+    $('shCount').textContent=rows.length?count()+' 个文件 · '+decimalBytes(rows.reduce((n,r)=>n+r.size,0)):'';
     list.replaceChildren();
     for(const r of rows){
       const line=node('div',undefined,'picFile'),select=node('button'),name=node('span');
@@ -119,7 +111,7 @@ export function compressModule({run,status,progress,refresh,targetInfo}){
   }
   function showVideo(row,opts){
     const plan=videoPlan(row,opts);
-    stats(bytes(row.size)+' → 预计 '+bytes(plan.estimate),plan.estimate);
+    stats(decimalBytes(row.size)+' → 预计 '+decimalBytes(plan.estimate),plan.estimate);
     const sample=node('button','试看前 2 秒');
     sample.prepend(icon('image'));
     sample.id='shSample';
@@ -147,7 +139,7 @@ export function compressModule({run,status,progress,refresh,targetInfo}){
     if(zip){
       $('shZipCount').textContent=r.items.length+' 个文件';
       for(const {path,file} of r.items.slice(0,100)){
-        const li=node('li',path);li.append(node('small',bytes(file.size)));$('shMembers').append(li);
+        const li=node('li',path);li.append(node('small',decimalBytes(file.size)));$('shMembers').append(li);
       }
       if(r.items.length>100)$('shMembers').append(node('li','仅列出前 100 项，所有文件都会压缩。'));
     }else{
@@ -162,13 +154,13 @@ export function compressModule({run,status,progress,refresh,targetInfo}){
     };
     if(!opts){fail('请填写有效的目标大小。');return;}
     if(opts.limit&&r.size<=opts.limit){
-      stats('原文件 '+bytes(r.size)+'，已符合目标大小，自动跳过。');
+      stats('原文件 '+decimalBytes(r.size)+'，已符合目标大小，自动跳过。');
       if(!zip)after.append(node('span','无需压缩'));
       return;
     }
     try{
       if(video){showVideo(r,opts);return;}
-      if(zip&&r.size>32*1024*1024){stats('原文件 '+bytes(r.size)+' · 大文件将在压缩后显示实际大小');return;}
+      if(zip&&r.size>32*1024*1024){stats('原文件 '+decimalBytes(r.size)+' · 大文件将在压缩后显示实际大小');return;}
     }catch(e){fail(e.message);return;}
     const {signal}=task=new AbortController();
     if(!zip)after.append(node('span','正在生成预览…'));
@@ -183,7 +175,7 @@ export function compressModule({run,status,progress,refresh,targetInfo}){
           media(after,result.blob);
           $('shOut').textContent=outputType(r,opts).toUpperCase()+' · '+result.w+' × '+result.h;
         }
-        stats(bytes(r.size)+' → '+bytes(result.size),result.size);
+        stats(decimalBytes(r.size)+' → '+decimalBytes(result.size),result.size);
       }catch(e){if(!signal.aborted)fail(e.message);}
     },180);
   }
@@ -199,7 +191,7 @@ export function compressModule({run,status,progress,refresh,targetInfo}){
     $('shPngRow').hidden=!rows.some(r=>r.kind==='png');
     let opts,problem;
     try{opts=options();}catch(e){problem=e.message;}
-    for(const r of rows)r.info.textContent=source(r)+' · '+bytes(r.size)+' → '+outputType(r,{keepPng:$('shPng').checked}).toUpperCase();
+    for(const r of rows)r.info.textContent=source(r)+' · '+decimalBytes(r.size)+' → '+outputType(r,{keepPng:$('shPng').checked}).toUpperCase();
     const allFit=opts?.limit&&rows.length&&rows.every(r=>r.size<=opts.limit);
     start.disabled=!rows.length||!opts||!!allFit;
     start.replaceChildren(icon('shrink'),allFit?'已符合目标大小':rows.length>1?'开始压缩 · '+rows.length+' 份':'开始压缩');
@@ -273,13 +265,13 @@ export function compressModule({run,status,progress,refresh,targetInfo}){
           }
           ok++;saved+=r.size-result.size;
           if(current===r){
-            stats(bytes(r.size)+' → '+bytes(result.size),result.size);
+            stats(decimalBytes(r.size)+' → '+decimalBytes(result.size),result.size);
             if(cache?.row===r&&r.type!=='zip'&&!after.querySelector('img')){
               media(after,cache.result.blob);
               $('shOut').textContent=outputType(r,opts).toUpperCase()+' · '+cache.result.w+' × '+cache.result.h;
             }
           }
-          r.message=result.name+' · '+bytes(result.size)+' · '+summary(r,result.size);r.bad=false;
+          r.message=result.name+' · '+decimalBytes(result.size)+' · '+summary(r,result.size);r.bad=false;
         }catch(e){
           signal.throwIfAborted();
           if(e.name==='AbortError')throw e;
@@ -291,7 +283,7 @@ export function compressModule({run,status,progress,refresh,targetInfo}){
         }
         r.note.textContent=r.message;r.note.className=r.bad?'failure':'saved';
       }
-      notice((canWrite?'已保存 ':'已请求下载 ')+ok+' 份，节省 '+bytes(saved)+(missed?'。跳过 '+missed+' 份，原因见列表。':'。'),!ok,ok>0);
+      notice((canWrite?'已保存 ':'已请求下载 ')+ok+' 份，节省 '+decimalBytes(saved)+(missed?'。跳过 '+missed+' 份，原因见列表。':'。'),!ok,ok>0);
     }finally{
       if(signal.aborted)notice('已停止，保留已完成的 '+ok+' 份。',false,ok>0);
       if(signal.aborted&&current&&$('shTrack').hidden){

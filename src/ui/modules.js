@@ -3,6 +3,8 @@ import { reviewModule } from './checks.js';
 import { makeModule } from './make.js';
 import { compressModule } from './compress.js';
 import { convertModule } from './convert.js';
+import { batchModule, duplicatesModule } from './organize.js';
+import { partsModule } from './parts.js';
 import { renameModule } from './rename.js';
 
 // The shell owns navigation, admission of new inputs, output selection and the task lock.
@@ -93,11 +95,15 @@ export function mountModules(context,analysis){
     groups.get(group).append(button);tools.set(m.id,m);
     if(selected)refresh();
   }
+  for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>$(b.dataset.pick==='files'?'choose':'folder').click();
   register(reviewModule(api,'assist'),'常用');
   register(compressModule(api),'常用');
   register(convertModule(api),'格式转换');
   register(makeModule(api),'压缩包');
   register(analysis,'压缩包');
+  register(batchModule(api),'文件工具');
+  register(duplicatesModule(api),'文件工具');
+  register(partsModule(api),'文件工具');
   register(reviewModule(api,'verify'),'文件工具');
   register(renameModule(api),'文件工具');
   $('sendTo').onchange=()=>{

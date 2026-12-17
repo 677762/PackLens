@@ -16,7 +16,7 @@ function rpc(op,fields={},objects,progress){
     pending.set(id,{resolve,reject,progress});
     try{
       const message={op,id,...fields};
-      if(['copy','asset','begin','packageFiles','changeSuffix','picture','compressVideo','compressZip'].includes(op)&&!fields.inPlace){
+      if(['copy','asset','begin','packageFiles','changeSuffix','picture','compressVideo','compressZip','splitFile','joinFile'].includes(op)&&!fields.inPlace){
         const floor=id=>{
           const field=document.getElementById(id);
           check(field.checkValidity()&&Number.isInteger(field.valueAsNumber),'LIMIT','请先在磁盘管理中修正空间保护线。');

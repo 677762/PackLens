@@ -1,6 +1,6 @@
 {
   "name": "packlens",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "type": "module",
   "description": "本地智能压缩、图片转换、MP4 与 GIF 互转、打包、解压分析与文件工具",

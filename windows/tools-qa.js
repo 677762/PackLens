@@ -15,7 +15,7 @@
     b.click();await wait(idle);log.push(id+' '+state());
   }
   function value(id,text){
-    $(id).value=text;$(id).dispatchEvent(new Event('input'));
+    $(id).value=text;$(id).dispatchEvent(new Event('input',{bubbles:true}));
   }
   async function transfer(to){
     $('sendTo').value=to;$('sendTo').dispatchEvent(new Event('change'));await wait(idle);
@@ -204,6 +204,46 @@
       await click('shStart');
       check($('shList').textContent.includes('compression-压缩 (2).mp4'),'video conflict '+$('shList').textContent);
     }
+    picker.multiple=true;
+    let seq=0;
+    picker.onchange=()=>{
+      seq++;
+      const transfer=new DataTransfer();
+      for(const f of picker.files)transfer.items.add(f);
+      window.dispatchEvent(new DragEvent('drop',{dataTransfer:transfer,bubbles:true,cancelable:true}));
+    };
+    async function ingest(name){
+      const old=seq;picker.value='';
+      window.chrome.webview.postMessage({op:'qa-file',name});
+      await wait(()=>seq!==old&&idle());
+    }
+    await click('module-batch');await ingest('names');await ingest('one');
+    check($('bnList').children.length===3,'batch size');
+    value('bnBase','占用_');await click('bnApply');await click('opOK');
+    check($('bnResult').textContent.includes('占用')&&$('bnUndo').hidden,'collision');
+    value('bnBase','已命名_');await click('bnApply');await click('opOK');
+    check(!$('bnUndo').hidden,'rename');
+    await click('bnUndo');await click('opOK');
+    check($('bnUndo').hidden&&$('bnResult').textContent.includes('已恢复 3'),'undo');
+    await click('module-duplicates');await ingest('names');
+    check($('duList').querySelectorAll('input').length===2&&$('duApply').disabled,'content groups');
+    await click('duPick');
+    check($('duList').querySelectorAll('input:disabled').length===1,'keep one');
+    await click('duApply');await click('opCancel');
+    check(!$('opConfirm').open&&!$('duApply').disabled,'cancel recycle');
+    if(window.testRecycle){
+      await click('duApply');await click('opOK');
+      check($('duResult').textContent.includes('已移入回收站 1'),'recycle');
+    }
+    await click('module-parts');await ingest('one');
+    value('ptValue','5');value('ptUnit','KB');await click('ptApply');
+    check($('ptResult').textContent.includes('已保存 3'),'split');
+    await ingest('parts');
+    check($('ptJoin').getAttribute('aria-pressed')==='true','auto join');
+    await click('ptApply');await click('ptApply');
+    check($('ptResult').textContent.includes('核对 A (2).txt'),'join conflict');
+    await click('ptClear');await ingest('bad');await click('ptApply');
+    check($('ptResult').textContent.includes('校验失败'),'bad part');
     answer(true);
   }catch(e){answer(false,String(e)+' '+document.body.innerText.slice(0,1100));}
 })();

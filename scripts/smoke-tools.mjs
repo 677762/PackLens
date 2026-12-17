@@ -32,7 +32,7 @@ const drop=async names=>{
 const input=async(id,files)=>{await p.setInputFiles('#'+id,files);await idle();};
 try{
   await p.goto(pathToFileURL(resolve('dist/index.html')).href);
-  assert.equal(await p.locator('#modules button').count(),7);
+  assert.equal(await p.locator('#modules button').count(),10);
   assert.ok(await p.isVisible('#assistPane'));await shot('assist');
   await press('collapse');assert.ok(await p.isHidden('#module-make span'));await press('collapse');
   await input('picker','examples/改后缀.dat');
@@ -181,7 +181,7 @@ try{
     if(width>680){
       await press('collapse');assert.ok(await p.isVisible('#module-verify span'));
     }
-    for(const id of ['assist','verify','make','rename','analyze','convert']){
+    for(const id of ['assist','verify','make','rename','analyze','convert','batch','duplicates','parts']){
       await press('module-'+id);
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),id+' overflow '+width);
       if(width===390||width===830)await shot(id+width);

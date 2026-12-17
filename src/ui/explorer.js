@@ -12,6 +12,14 @@ export function icon(name){
   const use=document.createElementNS(svg.namespaceURI,'use');
   use.setAttribute('href','#i-'+name);svg.append(use);return svg;
 }
+// Match the decimal units people enter for attachment size limits.
+export function decimalBytes(value){
+  if(value<1000)return value+' B';
+  const unit=value>=1e9?'GB':value>=1e6?'MB':'KB';
+  const n=value/({GB:1e9,MB:1e6,KB:1e3})[unit];
+  return Number(n.toFixed(n<10?2:1))+' '+unit;
+}
+
 export function bytes(n){
   let i=0;
   while(n>=1024 && i<4){i++;n/=1024;}

@@ -7,6 +7,11 @@
 <style>/*STYLE*/</style></head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+ <symbol id="i-batch" viewBox="0 0 24 24"><path d="M3 4h17M3 10h10M3 16h5m3 5 1-4 8-8 3 3-8 8-4 1ZM18 11l3 3"/></symbol>
+ <symbol id="i-duplicates" viewBox="0 0 24 24"><rect x="3" y="3" width="13" height="16" rx="2"/><path d="M18 7h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8M7 8h5M7 12h3"/></symbol>
+ <symbol id="i-parts" viewBox="0 0 24 24"><path d="M3 12h5c5 0 3-7 8-7h5l-3-3m3 3-3 3M8 12c5 0 3 7 8 7h5l-3 3m3-3-3-3"/></symbol>
+ <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 4 2 10l6 6M3 10h11a7 7 0 0 1 7 7v3"/></symbol>
+ <symbol id="i-bin" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
  <symbol id="i-shrink" viewBox="0 0 24 24"><path d="m3 3 6 6M4 9h5V4m12-1-6 6m0-5v5h5M3 21l6-6m-5 0h5v5m12 1-6-6m0 5v-5h5"/></symbol>
  <symbol id="i-rename" viewBox="0 0 24 24"><path d="m14 6 4 4M3 21l5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L4 16Zm10 0h8"/></symbol>
  <symbol id="i-disk" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M3 15 6 5Q6.5 4 8 4H16Q17.5 4 18 5L21 15M6.5 16.5h1m3 0h1"/></symbol>
@@ -332,6 +337,95 @@
   <div class="submit"><button id="picStart" class="primary" data-icon="save" disabled>开始转换</button></div>
  </aside>
 </section>
+<section id="batchPane" class="toolPane organize" aria-label="批量重命名" hidden>
+ <div class="desk">
+  <div class="heading"><h1>改名预览</h1><span id="bnCount"></span><button class="plain" id="bnClear" hidden>清空</button></div>
+  <div class="waiting" id="bnEmpty">
+   <div class="workArt" aria-hidden="true"><span>旅行.jpg</span><i data-icon="next"></i><span>照片_001.jpg</span></div>
+   <h2>拖入要改名的文件</h2><p>先看新旧名称对照，再一起改名。文件夹内的文件也可以。</p>
+   <div class="row"><button data-pick="files" data-icon="add" class="primary">选择文件</button><button data-pick="folder" data-icon="folder">选择文件夹</button></div>
+  </div>
+  <div id="bnWork" hidden>
+   <div class="row listCap"><b>原文件名</b><b>新文件名</b><button id="bnSort" class="plain">按名称排序</button></div>
+   <div id="bnList" class="fileScroll"></div>
+  </div>
+  <div class="opResult row" id="bnResult" hidden><strong></strong></div>
+ </div>
+ <aside class="settings">
+  <div class="settingsBody">
+   <h2>改名方式</h2>
+   <div id="bnModes" class="modeGrid">
+    <button value="number" aria-pressed="true">自动编号</button><button value="wrap" aria-pressed="false">加前后缀</button>
+    <button value="replace" aria-pressed="false">替换文字</button><button value="ext" aria-pressed="false">统一后缀名</button>
+   </div>
+   <div id="bnRules">
+    <div data-kind="number">
+     <label>统一名称<input id="bnBase" value="文件_" maxlength="200" placeholder="例如 照片_"></label>
+     <div class="row"><label>起始编号<input id="bnStart" type="number" min="0" max="99999999" value="1"></label>
+      <label>编号格式<select id="bnWidth"><option value="1">1</option><option value="2">01</option><option value="3" selected>001</option><option value="4">0001</option><option value="5">00001</option><option value="6">000001</option></select></label></div>
+    </div>
+    <div data-kind="wrap" hidden><label>名称前面加<input id="bnPrefix" placeholder="例如 旅行_" maxlength="200"></label><label>名称后面加<input id="bnSuffix" placeholder="例如 _精选" maxlength="200"></label></div>
+    <div data-kind="replace" hidden><label>查找文字<input id="bnFind" placeholder="要替换的文字" maxlength="240"></label><label>替换为<input id="bnTo" placeholder="留空可删除匹配的文字" maxlength="240"></label></div>
+    <div data-kind="ext" hidden><label>新后缀名<input id="bnExt" placeholder="例如 jpg 或 .txt" maxlength="65"></label></div>
+   </div>
+   <p id="bnExample"></p><p id="bnHint" role="status"></p>
+  </div>
+  <div class="submit"><button id="bnUndo" data-icon="undo" hidden>撤销上次改名</button><button id="bnApply" class="primary" data-icon="batch" disabled>批量改名</button></div>
+ </aside>
+</section>
+<section id="duplicatesPane" class="toolPane organize" aria-label="重复文件清理" hidden>
+ <div class="desk">
+  <div class="heading"><h1>重复文件</h1><span id="duCount"></span><button class="plain" id="duClear" hidden>清空</button></div>
+  <div class="waiting" id="duEmpty">
+   <div class="workArt copyArt" aria-hidden="true"><span data-icon="file">原件</span><i data-icon="search"></i><span data-icon="file">副本</span></div>
+   <h2>拖入文件或文件夹查重</h2><p>同一张照片换了名字也能找到。扫描只读，不会自动清理。</p>
+   <div class="row"><button class="primary" data-pick="folder" data-icon="folder">选择文件夹</button><button data-pick="files" data-icon="add">选择文件</button></div>
+  </div>
+  <div id="duList" class="fileScroll" hidden></div>
+  <div class="opResult row" id="duResult" hidden><strong></strong></div>
+ </div>
+ <aside class="settings">
+  <div class="settingsBody">
+   <h2>清理预览</h2>
+   <div class="measure"><small>已选副本大小</small><strong id="duSize">0 B</strong><span id="duSelected">未选择文件</span></div>
+   <button id="duPick" disabled>每组保留第一份，勾选其余</button>
+   <button id="duReset" class="plain" disabled>取消全部勾选</button>
+   <p id="duHint"></p>
+   <p class="safeNote" data-icon="shield">每组至少保留一份</p>
+  </div>
+  <div class="submit"><button id="duApply" class="primary" data-icon="bin" disabled>移入回收站</button></div>
+ </aside>
+</section>
+<section id="partsPane" class="toolPane organize" aria-label="分割与合并" hidden>
+ <div class="desk">
+  <div class="heading"><h1 id="ptHeader">文件分割</h1><span id="ptCount"></span><button id="ptClear" class="plain" hidden>清空</button></div>
+  <div class="waiting" id="ptEmpty">
+   <div class="workArt partArt" aria-hidden="true"><span data-icon="file">文件</span><i data-icon="next"></i><div><span>.001</span><span>.002</span><span>.003</span></div></div>
+   <h2 id="ptTitle">拖入一个大文件</h2><p id="ptText">按指定大小分成多份，原文件保持不变。</p>
+   <div class="row"><button id="ptBrowse" data-pick="files" data-icon="add" class="primary">选择文件</button><button id="ptFolder" data-pick="folder" data-icon="folder">选择分片文件夹</button></div>
+  </div>
+  <div id="ptWork" hidden>
+   <div class="fileCard"><i data-icon="file"></i><div><b id="ptFile"></b><small id="ptMeta"></small></div></div>
+   <div id="ptBar" aria-hidden="true"></div><p id="ptSummary"></p>
+   <div id="ptList" class="fileScroll"></div>
+  </div>
+  <div class="opResult row" id="ptResult" hidden><strong></strong><button id="ptOpen" data-icon="open" class="plain" hidden>打开文件夹</button></div>
+ </div>
+ <aside class="settings">
+  <div class="settingsBody">
+   <h2>操作方式</h2>
+   <div class="modeGrid"><button id="ptSplit" aria-pressed="true">分割文件</button><button id="ptJoin" aria-pressed="false">合并分片</button></div>
+   <div id="ptOptions">
+    <div class="row"><label>每片最多<input id="ptValue" type="number" step="any" min="0.000001" value="100"></label>
+     <label>单位<select id="ptUnit"><option>KB</option><option selected>MB</option><option>GB</option></select></label></div>
+    <div class="row" id="ptPresets"><button>10 MB</button><button>100 MB</button><button>1 GB</button></div>
+   </div>
+   <p id="ptHint" role="status"></p>
+   <p class="safeNote" data-icon="shield">自动校验 SHA-256</p>
+  </div>
+  <div id="ptOutput"></div><div class="submit"><button id="ptApply" class="primary" data-icon="parts" disabled>开始分割</button></div>
+ </aside>
+</section>
 <section id="renamePane" class="toolPane" hidden aria-label="更改后缀名">
  <div class="desk">
   <div class="heading"><h1>文件名预览</h1><span id="renameSize"></span><button class="plain" id="renameClear" hidden>移除</button></div>
@@ -366,6 +460,11 @@
 <footer><i id="indicator"></i><span role="status" id="status">就绪</span><progress hidden id="meter" max="1" value="0"></progress><button id="cancel" hidden>取消任务</button><span class="grow"></span><span id="local" data-icon="shield">本机离线处理</span></footer>
 </div></div>
 <div id="drop" hidden>松开以导入文件或文件夹</div>
+<dialog id="opConfirm" aria-labelledby="opTitle">
+ <div class="heading"><h2 id="opTitle"></h2></div>
+ <p id="opWarning"></p><ul id="opItems"></ul>
+ <div class="row directActions"><span class="grow"></span><button id="opCancel" autofocus>取消</button><button id="opOK" class="primary">确认</button></div>
+</dialog>
 <dialog id="confirmRename" aria-labelledby="renameTitle">
  <div class="heading"><h2 id="renameTitle">确认原地改名</h2></div>
  <p id="confirmNames"></p><p>原文件将使用新名称，原目录中不会保留旧名称。</p>
@@ -378,7 +477,9 @@
 <h3>制作伪装包</h3><p>拖入文件或文件夹，勾选 PNG、JPG、WebP、GIF、MP4 或普通 ZIP。每个选项生成一个文件，先核对输出预览和空间。单个完整 ZIP、7z 或 RAR 可以直接加封面，勾选原包副本时会另存一份。取消复用会把原文件压进新 ZIP。保留相对路径，跳过空目录。</p>
 <p>已有封面和内层压缩包通过检查后，可取出内层包直接换封面。点「更换封面」选择图片或 MP4 短片，最大 1.5 MiB、800 万像素，自动匹配格式。不同格式的自选封面分别保留。封面不提供保密功能，请发送原文件。部分看图或播放软件可能不支持附带数据的文件。完成后可转到解压分析。网页版多选后点击「保存全部」，浏览器不支持选择目录时请逐个下载。</p>
 <h3>智能压缩</h3><p>选「推荐压缩」就能直接用。需要控制附件大小时，选「指定大小」，输入每份的上限，1 MB 等于 1000 KB。图片与 GIF 会自动预览。桌面版可压缩 MP4 并试看前两秒，需本机有 FFmpeg。普通文件和整个文件夹会无损打成 ZIP。无法变小、原文件已达标或压不到目标时会跳过，原因显示在列表里。</p>
-<h3>智能压缩</h3><p>想让照片、GIF 或 MP4 变小，拖入文件后直接点「开始压缩」。想限制附件大小，选「指定大小」并填写每份的上限。单独添加的图片和动图可以预览。整文件夹和普通文件会无损打成 ZIP，文件夹里的图片保持原样。输出单独保存，没有变小或达不到目标的会跳过。压缩 MP4 需要 Windows 桌面版和本机 FFmpeg，保留第一条音轨。</p>
+<h3>批量重命名</h3><p>选择改名方式并核对新旧名称。确认后在原目录改名，本次打开期间可撤销最近一次成功的批量改名。改后缀不会转换文件格式。</p>
+<h3>重复文件清理</h3><p>添加文件或多个文件夹，按内容查重。请先核对位置，勾选多余的副本。桌面版清理前再次比对，确认后才移入 Windows 回收站。清空回收站后才会释放磁盘空间。</p>
+<h3>分割与合并</h3><p>拖入原文件，填写每片大小。发送时带上所有分片和 .packlens.json 校验清单。合并时拖入分片文件夹，程序会按编号排序并校验。分卷压缩包请使用「解压分析」。</p>
 <h3>图片与视频转换</h3><p>把照片或文件夹拖进来，点 JPG、PNG 或 WebP，再点「开始转换」。勾选「多选」可以一次保存多种格式。更多设置可以缩小尺寸、改画质或背景颜色。默认移除拍摄和定位信息，原图始终保留。拖入动态 GIF、WebP 或 PNG 后选 MP4，可以生成无声视频。预览循环播放，保存时按选择的次数播放，默认一遍。透明部分默认补白，可在更多设置里改颜色。另存静态图时，需确认只取第一帧或第一页。图片里的附加压缩包不会带到新图里。更多格式会按本机可用组件显示。</p>
 <p>拖入 MP4 视频，自动生成循环播放的无声 GIF。默认选前 10 秒，短视频选整段。可以在原视频上暂停并点「用当前时间作起点」或「用当前时间作终点」，也可以直接填写秒数，每段最长 30 秒。每个视频都能单独设置。动图太大时，缩短片段或选小图。</p>
 <h3>更改后缀名</h3><p>拖入单个文件，输入后缀，核对改名前后的文件名。Windows 版可在原目录改名，重名时停止。另存副本时保留原文件。网页版仅下载副本。改后缀不会转换文件格式。</p>

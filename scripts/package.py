@@ -30,7 +30,10 @@ MODULE_FILES = {"src/ui/modules.js", "src/ui/rename.js", "src/ui/make.js", "src/
                 "docs/TEST_REPORT-v0.10.0.md", "src/export/clip.js", "src/export/gif.js",
                 "src/ui/clips.js", "tests/gif.test.mjs", "docs/TEST_REPORT-v0.11.0.md",
                 "src/ui/compress.js", "src/export/compress.js", "windows/VideoCompression.cs",
-                "tests/compress.test.mjs", "scripts/smoke-compress.mjs", "docs/TEST_REPORT-v0.12.0.md"}
+                "tests/compress.test.mjs", "scripts/smoke-compress.mjs", "docs/TEST_REPORT-v0.12.0.md",
+                "src/core/organize.js", "src/core/parts.js", "src/ui/organize.js", "src/ui/parts.js",
+                "windows/Organizer.cs", "windows/Recycle.cs", "windows/FileParts.cs",
+                "tests/organize.test.mjs", "scripts/smoke-organize.mjs", "docs/TEST_REPORT-v0.13.0.md"}
 
 
 def require(ok, message):

@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("PackLens")]
 [assembly:AssemblyProduct("PackLens")]
-[assembly:AssemblyVersion("0.12.0.0")]
-[assembly:AssemblyFileVersion("0.12.0.0")]
+[assembly:AssemblyVersion("0.13.0.0")]
+[assembly:AssemblyFileVersion("0.13.0.0")]
 
 namespace PackLens {
     static class Boot {
@@ -78,6 +78,7 @@ namespace PackLens {
         public long size {get;set;}
         public long start {get;set;}
         public long[] sizes {get;set;}
+        public int[] links {get;set;}
         public int[] inputIds {get;set;}
         public long[] times {get;set;}
         public string data {get;set;}
@@ -105,6 +106,7 @@ namespace PackLens {
         CoreWebView2Environment env;
         string destination,subdir;
         string[] inputs=new string[0];
+        readonly Organizer organizer=new Organizer();
         readonly string[] launch;
         static void Collect(string path,string relative,int depth,List<string> files,List<string> paths,ref int seen){
             if(depth>48 || ++seen>10000)throw new IOException("目录层级过深或项目过多，请分批导入。");
@@ -132,7 +134,7 @@ namespace PackLens {
         readonly byte[] html=Boot.Resource("index.html");
         public Window(string[] files){
             launch=files.Where(p=>Path.IsPathRooted(p)&&(File.Exists(p)||Directory.Exists(p))).ToArray();
-            Text="PackLens 0.12.0  ·  文件工作台"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Text="PackLens 0.13.0  ·  文件工作台"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             var area=Screen.PrimaryScreen.WorkingArea;
             Width=Math.Min(1420,area.Width-32);Height=Math.Min(900,area.Height-32);
             MinimumSize=new Size(830,590);StartPosition=FormStartPosition.CenterScreen;
@@ -257,6 +259,8 @@ namespace PackLens {
 #if QA
                         if(File.Exists(Path.Combine(Environment.CurrentDirectory,"compression.mp4")))
                             await core.ExecuteScriptAsync("window.testVideo=true;");
+                        if(File.Exists(Path.Combine(Environment.CurrentDirectory,"recycle.test")))
+                            await core.ExecuteScriptAsync("window.testRecycle=true;");
                         await core.ExecuteScriptAsync(System.Text.Encoding.UTF8.GetString(Boot.Resource("qa.js")));
 #endif
                         break;
@@ -266,10 +270,14 @@ namespace PackLens {
                             q.name=="compress"?Path.Combine(Environment.CurrentDirectory,"compression.mp4"):
                             q.name=="bulk"?Path.Combine(Environment.CurrentDirectory,"bulk.txt"):
                             Path.Combine(Environment.CurrentDirectory,"trial.v1.zip");
+                        string[] qaFiles=q.name=="names"?new[]{"核对 A.txt","核对 B.txt","核对 C.txt"}.Select(n=>Path.Combine(Environment.CurrentDirectory,n)).ToArray():
+                            q.name=="one"?new[]{Path.Combine(Environment.CurrentDirectory,"核对 A.txt")}:
+                            q.name=="parts"?Directory.GetFiles(Path.Combine(Environment.CurrentDirectory,"qa-output","核对 A.txt-分片")).OrderByDescending(f=>f).ToArray():
+                            q.name=="bad"?Directory.GetFiles(Environment.CurrentDirectory,"损坏.txt.*"):new[]{sample};
                         var eval=json.Deserialize<Dictionary<string,object>>(await core.CallDevToolsProtocolMethodAsync(
                             "Runtime.evaluate",json.Serialize(new{expression="document.getElementById('qaPick')"})));
                         var refId=((Dictionary<string,object>)eval["result"])["objectId"];
-                        await core.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",json.Serialize(new{objectId=refId,files=new[]{sample}}));
+                        await core.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",json.Serialize(new{objectId=refId,files=qaFiles}));
                         return;
                     case "qa":
                         File.WriteAllText("qa-result.json",q.data);
@@ -309,6 +317,12 @@ namespace PackLens {
                             throw new IOException("修正目录或内存包过大。");
                         if(tail==null)tail=new MemoryStream();
                         tail.Write(patch,0,patch.Length);break;
+                    case "organizeInfo":
+                    case "batchNames":
+                    case "undoBatch":
+                    case "recycleCopies":
+                    case "splitFile":
+                    case "joinFile":
                     case "videoSample":
                     case "compressVideo":
                     case "compressZip":
@@ -320,13 +334,22 @@ namespace PackLens {
                         var dropped=e.AdditionalObjects==null?new Queue<string>():new Queue<string>(e.AdditionalObjects.Cast<CoreWebView2File>().Select(f=>f.Path));
                         var selected=q.inputIds.Select(i=>i==-1?dropped.Dequeue():inputs[i]).ToArray();
                         if(dropped.Count!=0)throw new IOException("文件列表不匹配。");
-                        bool rename=q.op=="changeSuffix",original=(rename&&q.inPlace)||q.op=="videoSample";
+                        bool organize=q.op=="organizeInfo"||q.op=="batchNames"||q.op=="undoBatch"||q.op=="recycleCopies";
+                        bool rename=q.op=="changeSuffix",original=organize||(rename&&q.inPlace)||q.op=="videoSample";
                         var root=original?null:OutputRoot(q);
                         int floor=original?0:Storage.SystemDisk(new DriveInfo(Path.GetPathRoot(root)))?(q.systemReserve??120):(q.otherReserve??20);
                         var bytesDone=new Progress<long>(value=>Send(new{id,progress=value}));
                         Action<long> report=((IProgress<long>)bytesDone).Report;
                         cancel=new CancellationTokenSource();
                         try{
+                            if(organize){
+                                var reportFiles=await Task.Run(()=>organizer.Run(selected,q,cancel.Token,report));
+                                Send(new{id,result=reportFiles});return;
+                            }
+                            if(q.op=="splitFile"||q.op=="joinFile"){
+                                var parts=await Task.Run(()=>FileParts.Run(selected,q,root,floor,cancel.Token,report));
+                                Send(new{id,result=parts});return;
+                            }
                             if(q.op=="compressVideo"||q.op=="videoSample"){
                                 var movie=await Task.Run(()=>VideoCompression.Run(selected,q,root,floor,cancel.Token,report));
                                 Send(new{id,result=movie});return;

@@ -1,6 +1,10 @@
-# PackLens 0.12.0 开发交接
+# PackLens 0.13.0 开发交接
 
-先读 [使用说明](README.md)、[架构与格式边界](docs/architecture.md) 和 [实测报告](docs/TEST_REPORT-v0.12.0.md)。离线 HTML 与 Windows x64 桌面版共用同一套页面。发行附件里的完整源码包带有 dist，使用 Git 克隆时需要自行构建。
+先读 [使用说明](README.md)、[架构与格式边界](docs/architecture.md) 和 [实测报告](docs/TEST_REPORT-v0.13.0.md)。离线 HTML 与 Windows x64 桌面版共用同一套页面。发行附件里的完整源码包带有 dist，使用 Git 克隆时需要自行构建。
+
+## 文件工具测试
+
+运行 node --test tests/organize.test.mjs 检查改名、查重、分片与校验逻辑。构建后运行 node scripts/smoke-organize.mjs 加临时目录参数，使用隔离的离线浏览器存储检查交互。node scripts/windows.mjs --tools 加临时目录参数会编译桌面测试程序，使用单独生成的文件测试 Windows 操作。默认查重测试在确认框取消。显式设置 PACKLENS_QA_RECYCLE=1 才会把专用样本中的一个副本移入系统回收站，测试后按测试目录和名称检查并还原该样本。正式版无测试入口。
 
 ## 智能压缩测试
 
