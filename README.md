@@ -1,19 +1,36 @@
-# PackLens 0.11.0
+# PackLens 0.12.0
 
-PackLens 在本机转换图片和动图、识别文件、打包、校验、解压和更改文件后缀。打开程序默认进入「智能文件助手」。侧边栏按常用、格式转换、压缩包、文件工具分组，窄窗口可点左下角的按钮展开名称。各模块保留自己的清单与设置，共用本次会话的输出目录。
+PackLens 在本机压缩文件、转换图片和动图、识别文件、打包、校验、解压和更改文件后缀。打开程序默认进入「智能文件助手」。侧边栏按常用、格式转换、压缩包、文件工具分组，窄窗口可点左下角的按钮展开名称。各模块保留自己的清单与设置，共用本次会话的输出目录。
 
-## 下载 v0.11.0
+## 下载 v0.12.0
 
-Windows 11 x64 用户可直接下载单文件 EXE。需要示例和离线网页时，请下载便携 ZIP 并解压。程序未做代码签名。
+Windows 11 x64 用户可直接下载单文件 EXE。需要示例和离线网页时，请下载便携 ZIP 并解压。程序未做代码签名。压缩 MP4 需要 Windows 桌面版和本机单独安装的 FFmpeg 与 FFprobe。
 
 | 使用方式 | 下载 |
 | --- | --- |
-| Windows 11 x64，双击运行 | [单文件 EXE](https://github.com/677762/PackLens/releases/download/v0.11.0/PackLens-v0.11.0-win-x64.exe) |
-| Windows 便携包，含示例、说明、许可和离线网页 | [便携 ZIP](https://github.com/677762/PackLens/releases/download/v0.11.0/PackLens-v0.11.0-win-x64-portable.zip) |
-| 只用浏览器，下载后离线运行 | [离线 HTML](https://github.com/677762/PackLens/releases/download/v0.11.0/PackLens-v0.11.0.html) |
-| 完整源码、测试和构建好的程序 | [完整项目 ZIP](https://github.com/677762/PackLens/releases/download/v0.11.0/PackLens-v0.11.0-source.zip) |
+| Windows 11 x64，双击运行 | [单文件 EXE](https://github.com/677762/PackLens/releases/download/v0.12.0/PackLens-v0.12.0-win-x64.exe) |
+| Windows 便携包，含示例、说明、许可和离线网页 | [便携 ZIP](https://github.com/677762/PackLens/releases/download/v0.12.0/PackLens-v0.12.0-win-x64-portable.zip) |
+| 只用浏览器，下载后离线运行 | [离线 HTML](https://github.com/677762/PackLens/releases/download/v0.12.0/PackLens-v0.12.0.html) |
+| 完整源码、测试和构建好的程序 | [完整项目 ZIP](https://github.com/677762/PackLens/releases/download/v0.12.0/PackLens-v0.12.0-source.zip) |
 
-[版本说明](https://github.com/677762/PackLens/releases/tag/v0.11.0) · [SHA-256 校验文件](https://github.com/677762/PackLens/releases/download/v0.11.0/SHA256SUMS.txt) · [测试报告](docs/TEST_REPORT-v0.11.0.md)
+[版本说明](https://github.com/677762/PackLens/releases/tag/v0.12.0) · [SHA-256 校验文件](https://github.com/677762/PackLens/releases/download/v0.12.0/SHA256SUMS.txt) · [测试报告](docs/TEST_REPORT-v0.12.0.md)
+
+## 智能压缩
+
+1. 点左侧「智能压缩」，把想缩小的文件拖进去。也可以在「智能文件助手」里点「智能压缩」。
+2. 一般保留「推荐压缩」即可。想多保留细节就选「轻度压缩」。想让文件更小可以试「极限压缩」。遇到附件大小限制，选「指定大小」并填写每份的上限，例如 1 MB 或 200 KB。
+3. 看压缩前后的大小和画面，点「开始压缩」。桌面版完成后点「打开文件夹」。输出另存为带「-压缩」的新文件，重名会自动编号，原件保留。
+
+| 拖入的内容 | 保存的结果 |
+| --- | --- |
+| 单独的照片、截图 | JPG 保持 JPG，PNG 默认转 WebP，也可以勾选保持 PNG。静态 WebP、BMP、AVIF、GIF 默认保存为 WebP。重新编码会移除拍摄信息，可能降低画质或缩小尺寸 |
+| GIF 动图 | 保留动画、帧延迟、循环和透明背景，可能减少颜色或缩小尺寸 |
+| MP4 视频 | 可先试看前 2 秒，保存完整 MP4，保留主画面与第一条音轨。其他音轨、章节与字幕不会带入 |
+| 文件夹、普通文件 | 每次导入的普通文件和文件夹合并为一份无损 ZIP，按原目录保存文件。文件夹内的照片和视频也保留原样，跳过空文件夹 |
+
+1 MB 按 1000 KB 计算。文件已符合指定大小、压完没有变小、达不到上限时会跳过并说明原因。图片、GIF 和小型 ZIP 显示试压结果。视频大小是估算值，保存时会核对实际字节数。已识别出附加压缩包的媒体请先用「解压分析」处理。
+
+单次清单最多 1000 个文件，单张图片或 GIF 最大 64 MiB。GIF 最多 6000 帧，累计输入不超过 15 亿像素。MP4 压缩需要 Windows 桌面版能播放视频，并在本机安装含 FFmpeg 和 FFprobe 的 Gyan.FFmpeg，或将兼容版本放入 Program Files 下的 ffmpeg\bin。程序不联网下载组件。GIF 与 MP4 互转仍可单独使用。
 
 ## 把 MP4 转成 GIF 动图
 
@@ -96,8 +113,8 @@ GIF 没有声音，每帧最多 256 色。动图太大时，可缩短片段、�
 
 ## 从这里开始
 
-- Windows 11 x64 请双击 **PackLens-v0.11.0-win-x64.exe**。便携包请先完整解压，再打开 **PackLens.exe**。源码包里的可执行文件在 **dist** 目录。需要 .NET Framework 4.8 和 Edge WebView2 Runtime，程序不自动联网安装组件。此版本未做代码签名。运行时会在 %LOCALAPPDATA% 下的 PackLens 目录保存加载器、原生解压组件和 WebView2 配置。
-- 离线网页请双击 **PackLens-v0.11.0.html**，源码包中对应 **dist/index.html**。推荐新版 Edge 或 Chrome。无需启动服务器、安装 Node.js 或联网。
+- Windows 11 x64 请双击 **PackLens-v0.12.0-win-x64.exe**。便携包请先完整解压，再打开 **PackLens.exe**。源码包里的可执行文件在 **dist** 目录。需要 .NET Framework 4.8 和 Edge WebView2 Runtime，程序不自动联网安装组件。此版本未做代码签名。运行时会在 %LOCALAPPDATA% 下的 PackLens 目录保存加载器、原生解压组件和 WebView2 配置。
+- 离线网页请双击 **PackLens-v0.12.0.html**，源码包中对应 **dist/index.html**。推荐新版 Edge 或 Chrome。无需启动服务器、安装 Node.js 或联网。
 - 首次使用可在「解压分析」中点「试用 7z 示例」。左侧会出现海风港任务，右侧预览宝箱。试着在搜索框输入“向导”，勾选唯一结果，再点「批量提取 ZIP」。
 - 桌面快捷方式依赖原来的 EXE 位置。移动便携包后，可右键新位置的 EXE，在“显示更多选项”下选择“发送到 → 桌面快捷方式”。
 
@@ -159,4 +176,4 @@ npm run build
 npm run windows
 ~~~
 
-Windows 命令会同时生成离线网页、图标和 x64 EXE。其他平台只需前两步。更多信息可查看 [开发交接](CODEX_HANDOFF.md)、[技术架构](docs/architecture.md)、[实测报告](docs/TEST_REPORT-v0.11.0.md)、[更新日志](CHANGELOG.md) 和 [第三方组件](THIRD-PARTY.md)。
+Windows 命令会同时生成离线网页、图标和 x64 EXE。其他平台只需前两步。更多信息可查看 [开发交接](CODEX_HANDOFF.md)、[技术架构](docs/architecture.md)、[实测报告](docs/TEST_REPORT-v0.12.0.md)、[更新日志](CHANGELOG.md) 和 [第三方组件](THIRD-PARTY.md)。

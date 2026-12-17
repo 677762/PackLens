@@ -44,6 +44,8 @@ export function reviewModule({run,status,progress,send,refresh},id){
       button('动图转 MP4','image',()=>send('convert',file,{movie:true}),'convert');
     else if(assistant&&!info.archive&&!info.problem&&['PNG','JPEG','WebP','BMP','GIF','TIFF','ICO','HEIF / AVIF'].includes(info.kind))
       link('convert','转换图片格式','image');
+    if(assistant&&file.size&&!info.archive&&!info.problem&&(!info.video||desktop))
+      link('compress','智能压缩','shrink');
     if(info.suggest)link('rename','预览改为 .'+info.suggest,'rename');
     if(info.archive||info.problem||info.action==='analyze'||!info.kind)link('analyze','解压分析','scan');
     if(!assistant)button('重新校验','shield',()=>run(signal=>add([file],signal)),'retry');

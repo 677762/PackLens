@@ -1,9 +1,10 @@
-// GIF89a, opaque full frames. Quantize one frame at a time, keeping no decoded video.
-function indexed(rgba){
+// GIF89a, full frames with optional binary transparency. Quantize one frame at a time, keeping no decoded video.
+function indexed(rgba,colors,alpha){
   const bins=new Uint32Array(32768),sum=new Uint32Array(32768*3),used=[];
   const pixels=new Uint16Array(rgba.length/4);
   for(let i=0,j=0;i<rgba.length;i+=4,j++){
     const r=rgba[i],g=rgba[i+1],b=rgba[i+2],k=(r>>3)<<10|(g>>3)<<5|b>>3;
+    if(alpha&&rgba[i+3]<128){pixels[j]=65535;continue;}
     if(!bins[k]++)used.push(k);
     pixels[j]=k;
     sum[k*3]+=r;sum[k*3+1]+=g;sum[k*3+2]+=b;
@@ -24,8 +25,8 @@ function indexed(rgba){
     const hi=shift===5?hiG:shift===10?hiR:hiB;
     return {keys,shift,cut:Math.min(hi-1,Math.floor(mean/8)),score:range*Math.sqrt(n),rgb:[Math.round(r/n),Math.round(g/n),Math.round(b/n)]};
   }
-  const groups=[region(used)];
-  while(groups.length<256){
+  const groups=used.length?[region(used)]:[];
+  while(groups.length&&groups.length<colors-Number(alpha)){
     let best=0;
     for(let j=1;j<groups.length;j++)if(groups[j].score>groups[best].score)best=j;
     const {keys,shift,cut,score}=groups[best];
@@ -34,12 +35,12 @@ function indexed(rgba){
     for(const k of keys)(((k>>shift)&31)<=cut?left:right).push(k);
     groups[best]=region(left);groups.push(region(right));
   }
-  const palette=new Uint8Array(768);
+  const palette=new Uint8Array(colors*3);
   groups.forEach(({keys,rgb},i)=>{
     palette.set(rgb,i*3);
     for(const k of keys)bins[k]=i;
   });
-  for(let j=0;j<pixels.length;j++)pixels[j]=bins[pixels[j]];
+  for(let j=0;j<pixels.length;j++)pixels[j]=pixels[j]===65535?colors-1:bins[pixels[j]];
   return {palette,pixels};
 }
 
@@ -76,16 +77,21 @@ function lzw(data){
   return blocks;
 }
 
-export function gifWriter(w,h){
+export function gifWriter(w,h,{colors=256,alpha=false,repeat=Infinity,preserveTiming=false}={}){
+  if(![32,64,128,256].includes(colors))throw Error('调色板大小无效。');
   if(![w,h].every(x=>Number.isInteger(x)&&x>0&&x<=720))throw Error('动图尺寸不正确。');
   const size=[w&255,w>>8,h&255,h>>8];
-  const parts=['GIF89a',new Uint8Array([...size,0x70,0,0,0x21,0xff,11]),'NETSCAPE2.0',new Uint8Array([3,1,0,0,0])];
+  const parts=['GIF89a',new Uint8Array([...size,0x70,0,0])];
+  if(repeat>0){
+    const n=Number.isFinite(repeat)?Math.min(65535,repeat):0;
+    parts.push(new Uint8Array([0x21,0xff,11]),'NETSCAPE2.0',new Uint8Array([3,1,n&255,n>>8,0]));
+  }
   let bytes=33,frames=0;
   return {
     push(rgba,delay){
-      if(rgba.length!==4*w*h||!Number.isInteger(delay)||delay<2||delay>65535)throw Error('视频帧或播放时间不正确。');
-      const {palette,pixels}=indexed(rgba);
-      const head=new Uint8Array([0x21,0xf9,4,4,delay&255,delay>>8,0,0,0x2c,0,0,0,0,...size,0x87]);
+      if(rgba.length!==4*w*h||!Number.isInteger(delay)||delay<(preserveTiming?0:2)||delay>65535)throw Error('视频帧或播放时间不正确。');
+      const {palette,pixels}=indexed(rgba,colors,alpha);
+      const head=new Uint8Array([0x21,0xf9,4,alpha?9:4,delay&255,delay>>8,alpha?colors-1:0,0,0x2c,0,0,0,0,...size,0x80|(Math.log2(colors)-1)]);
       const blocks=lzw(pixels);
       bytes+=head.length+palette.length+blocks.length;
       if(bytes>100*1024*1024)throw Error('动图超过 100 MiB，请缩短片段或选择小尺寸。');

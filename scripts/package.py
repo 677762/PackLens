@@ -28,7 +28,9 @@ MODULE_FILES = {"src/ui/modules.js", "src/ui/rename.js", "src/ui/make.js", "src/
                 "scripts/smoke-pictures.mjs", "tests/pictures.py", "tests/pictures.test.mjs",
                 "docs/TEST_REPORT-v0.9.0.md", "src/export/animation.js", "tests/animation.test.mjs",
                 "docs/TEST_REPORT-v0.10.0.md", "src/export/clip.js", "src/export/gif.js",
-                "src/ui/clips.js", "tests/gif.test.mjs", "docs/TEST_REPORT-v0.11.0.md"}
+                "src/ui/clips.js", "tests/gif.test.mjs", "docs/TEST_REPORT-v0.11.0.md",
+                "src/ui/compress.js", "src/export/compress.js", "windows/VideoCompression.cs",
+                "tests/compress.test.mjs", "scripts/smoke-compress.mjs", "docs/TEST_REPORT-v0.12.0.md"}
 
 
 def require(ok, message):

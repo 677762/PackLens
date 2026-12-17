@@ -27,3 +27,7 @@ Windows 版直接解包使用 [7-Zip 26.06 x64](https://github.com/ip7z/7zip/rel
 - tests/fixtures/ 中的 rar3-solid、rar5-solid、rar5-subdirs、rar3-old、rar3-vols 和 rar5-vols 系列使用 [rarfile 4.5](https://pypi.org/project/rarfile/4.5/) 的测试数据，版权归 Marko Kreen，见 [许可副本](tests/fixtures/rarfile-license.txt)。其中旧式卷名用于检验 .rar / .r00 / .r01 的分组。
 - 海风港素材为项目生成的示例。signal 系列与短视频用于本地媒体解码及容器测试。game.z01、game.z02、game.zip 为 [Zip4j 2.11.5](https://github.com/srikanth-lingala/zip4j) 生成的测试分卷，可用 scripts/SpanFixture.java 复现。
 - 项目未分发 Zip4j JAR、FFmpeg、Playwright、Chrome、Python、Java 或 Node.js 的可执行程序。
+
+## 可选的 FFmpeg 和 FFprobe
+
+Windows 桌面版的 MP4 压缩会调用本机单独安装的 FFmpeg 和 FFprobe。PackLens 不捆绑它们，也不会自动下载。该功能依赖支持 libx264 和 AAC 的构建。具体组件和许可请查阅本机安装版本附带的说明。

@@ -539,3 +539,59 @@ dialog pre{font-size:12px;margin-top:10px}
 #clipNotice{color:var(--check)}
 #clipNotice.problem{color:var(--bad)}
 #clipOptions .picOption select{padding-inline:9px}
+
+/* Smart compression */
+#shArt{width:min(285px,82%);margin-bottom:19px;max-height:20vh}
+#shEmpty .row{flex-wrap:wrap;justify-content:center}
+#compressPane .settingsBody{padding-block:14px 9px}
+#compressPane .settingsBody h2{margin-bottom:11px}
+#shModes{display:grid;gap:7px}
+#shModes label{display:flex;align-items:center;gap:11px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 12px;cursor:pointer;line-height:1.45;font-weight:600}
+#shModes input{width:16px;height:16px;accent-color:var(--main);margin:0}
+#shModes small{display:block;margin-top:1px}
+#shModes label:hover{background:var(--hover)}
+#shModes label:has(:checked){color:var(--brand);border-color:var(--main);background:var(--tint)}
+#shModes label:has(:checked) small{color:var(--text)}
+#shLimit,#shPngRow{margin:12px 0 0;font-size:13px}
+#shLimit .textField{flex:1;min-width:0}
+#shLimit input{height:34px}
+#shLimit select{height:36px}
+#shHint,#shKeep{font-size:12px;line-height:1.7;margin-top:10px}
+#shKeep{color:var(--check);gap:6px}
+#shKeep .ic{width:16px}
+#compressPane .submit{position:sticky;bottom:0;padding-block:12px}
+#shWork{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+#shPair{flex:2 1 50%;max-height:48vh}
+#shPair figure>div{display:grid;place-items:center}
+#shPair figure>div>span{max-width:88%;text-align:center;color:var(--muted);background:var(--pane);padding:6px 9px;border-radius:6px}
+#shPair video{background:#101216}
+#shOut{color:var(--brand);font-weight:600}
+#shStats{padding:13px 0 15px;flex:none;font-size:13px;color:var(--muted)}
+#shStats .row{justify-content:space-between;flex-wrap:wrap;gap:3px}
+#shStats strong{font-size:14px;color:var(--check)}
+#shStats.problem,#shResult.problem strong{color:var(--warm)}
+#shTrack{height:5px;border-radius:4px;margin-top:9px;background:var(--line);overflow:hidden}
+#shBar{height:100%;background:var(--check);border-radius:4px;transition:width .15s}
+#shList{min-height:68px;overflow:auto;flex:1 1 116px;padding-top:8px;border-top:1px solid var(--line)}
+#shList .picFile>button:first-child>.ic{margin:0 10px;width:22px;color:var(--brand)}
+#shList .picFile .failure{color:var(--warm)}
+#shResult{margin-top:9px;padding-top:9px}
+#shZip{padding:16px;border:1px solid var(--line);background:var(--pane);border-radius:10px;max-height:42vh;min-height:110px;overflow:auto}
+#shZip .row{color:var(--brand);margin-bottom:9px}
+#shMembers{list-style:none;padding:0;margin:0}
+#shMembers li{display:flex;justify-content:space-between;gap:10px;overflow-wrap:anywhere;padding:6px 0;font-size:13px;border-top:1px solid var(--line)}
+#shMembers small{flex:none}
+@media(max-height:710px){
+ #shModes{gap:5px}
+ #shModes label{padding-block:6px}
+ #compressPane .submit{padding-block:9px}
+ .toolGroup+.toolGroup{margin-top:11px}
+}
+@media(max-width:920px){#compressPane .submit{position:static}}
+@media(max-width:680px){
+ #compressPane .desk:has(#shWork:not([hidden])){flex:auto;min-height:375px}
+ #shList{max-height:205px}
+ #shPair figcaption{font-size:12px;height:40px}
+ #shPair button{font-size:12px;padding:0 7px}
+ #shArt{max-height:100px;margin-bottom:12px}
+}

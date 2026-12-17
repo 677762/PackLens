@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("PackLens")]
 [assembly:AssemblyProduct("PackLens")]
-[assembly:AssemblyVersion("0.11.0.0")]
-[assembly:AssemblyFileVersion("0.11.0.0")]
+[assembly:AssemblyVersion("0.12.0.0")]
+[assembly:AssemblyFileVersion("0.12.0.0")]
 
 namespace PackLens {
     static class Boot {
@@ -73,6 +73,8 @@ namespace PackLens {
         public int id {get;set;}
         public string op {get;set;}
         public string name {get;set;}
+        public int rate {get;set;}
+        public int edge {get;set;}
         public long size {get;set;}
         public long start {get;set;}
         public long[] sizes {get;set;}
@@ -130,7 +132,7 @@ namespace PackLens {
         readonly byte[] html=Boot.Resource("index.html");
         public Window(string[] files){
             launch=files.Where(p=>Path.IsPathRooted(p)&&(File.Exists(p)||Directory.Exists(p))).ToArray();
-            Text="PackLens 0.11.0  ·  文件工作台"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Text="PackLens 0.12.0  ·  文件工作台"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             var area=Screen.PrimaryScreen.WorkingArea;
             Width=Math.Min(1420,area.Width-32);Height=Math.Min(900,area.Height-32);
             MinimumSize=new Size(830,590);StartPosition=FormStartPosition.CenterScreen;
@@ -253,12 +255,16 @@ namespace PackLens {
                             // Keep an immutable allowlist for files supplied on the command line.
                         }
 #if QA
+                        if(File.Exists(Path.Combine(Environment.CurrentDirectory,"compression.mp4")))
+                            await core.ExecuteScriptAsync("window.testVideo=true;");
                         await core.ExecuteScriptAsync(System.Text.Encoding.UTF8.GetString(Boot.Resource("qa.js")));
 #endif
                         break;
 #if QA
                     case "qa-file":
                         var sample=q.name=="video"?Path.Combine(Environment.CurrentDirectory,"qa-output","动图.mp4"):
+                            q.name=="compress"?Path.Combine(Environment.CurrentDirectory,"compression.mp4"):
+                            q.name=="bulk"?Path.Combine(Environment.CurrentDirectory,"bulk.txt"):
                             Path.Combine(Environment.CurrentDirectory,"trial.v1.zip");
                         var eval=json.Deserialize<Dictionary<string,object>>(await core.CallDevToolsProtocolMethodAsync(
                             "Runtime.evaluate",json.Serialize(new{expression="document.getElementById('qaPick')"})));
@@ -274,7 +280,7 @@ namespace PackLens {
                     case "clean":
                         Send(new{id,result=Stage.Clean()});return;
                     case "defaultFolder":
-                        destination=Storage.DefaultFolder(q.name,q.format=="pictures");subdir=null;result=destination;
+                        destination=Storage.DefaultFolder(q.name,q.format=="pictures",q.format=="compressed");subdir=null;result=destination;
                         break;
                     case "pictureChunk":
                         if(pictureCancel!=null)throw new IOException("请等待当前图片处理结束。");
@@ -303,6 +309,9 @@ namespace PackLens {
                             throw new IOException("修正目录或内存包过大。");
                         if(tail==null)tail=new MemoryStream();
                         tail.Write(patch,0,patch.Length);break;
+                    case "videoSample":
+                    case "compressVideo":
+                    case "compressZip":
                     case "packageFiles":
                     case "changeSuffix":
                         if(output!=null || q.sub)throw new IOException("写入状态错误。");
@@ -311,13 +320,24 @@ namespace PackLens {
                         var dropped=e.AdditionalObjects==null?new Queue<string>():new Queue<string>(e.AdditionalObjects.Cast<CoreWebView2File>().Select(f=>f.Path));
                         var selected=q.inputIds.Select(i=>i==-1?dropped.Dequeue():inputs[i]).ToArray();
                         if(dropped.Count!=0)throw new IOException("文件列表不匹配。");
-                        bool rename=q.op=="changeSuffix",original=rename&&q.inPlace;
+                        bool rename=q.op=="changeSuffix",original=(rename&&q.inPlace)||q.op=="videoSample";
                         var root=original?null:OutputRoot(q);
                         int floor=original?0:Storage.SystemDisk(new DriveInfo(Path.GetPathRoot(root)))?(q.systemReserve??120):(q.otherReserve??20);
                         var bytesDone=new Progress<long>(value=>Send(new{id,progress=value}));
                         Action<long> report=((IProgress<long>)bytesDone).Report;
                         cancel=new CancellationTokenSource();
                         try{
+                            if(q.op=="compressVideo"||q.op=="videoSample"){
+                                var movie=await Task.Run(()=>VideoCompression.Run(selected,q,root,floor,cancel.Token,report));
+                                Send(new{id,result=movie});return;
+                            }
+                            if(q.op=="compressZip"){
+                                if(q.size<0||!Output.Leaf(q.name).EndsWith(".zip",StringComparison.OrdinalIgnoreCase))
+                                    throw new IOException("压缩设置不正确。");
+                                string archiveName=(await Task.Run(()=>FileTools.CreateMany(root,new[]{q.name},selected,q.sizes,q.times,
+                                    q.members,new byte[][]{null},null,floor,cancel.Token,report,0,null,q.size)))[0];
+                                Send(new{id,result=new{name=archiveName,size=new FileInfo(Path.Combine(root,archiveName)).Length}});return;
+                            }
                             if(!rename){
                                 if(q.covers==null||q.covers.Length>6)throw new IOException("输出列表无效。");
                                 var hashes=q.compare?new string[selected.Length+1]:null;

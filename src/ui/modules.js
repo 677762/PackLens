@@ -1,6 +1,7 @@
 import { $, icon, node } from './explorer.js';
 import { reviewModule } from './checks.js';
 import { makeModule } from './make.js';
+import { compressModule } from './compress.js';
 import { convertModule } from './convert.js';
 import { renameModule } from './rename.js';
 
@@ -93,6 +94,7 @@ export function mountModules(context,analysis){
     if(selected)refresh();
   }
   register(reviewModule(api,'assist'),'常用');
+  register(compressModule(api),'常用');
   register(convertModule(api),'格式转换');
   register(makeModule(api),'压缩包');
   register(analysis,'压缩包');

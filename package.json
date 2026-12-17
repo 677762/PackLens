@@ -1,13 +1,14 @@
 {
   "name": "packlens",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "type": "module",
-  "description": "本地图片转换、MP4 与 GIF 互转、打包、解压分析与文件工具",
+  "description": "本地智能压缩、图片转换、MP4 与 GIF 互转、打包、解压分析与文件工具",
   "engines": { "node": ">=22.15" },
   "scripts": {
     "windows": "node scripts/windows.mjs",
     "package": "python scripts/package.py",
+    "smoke:compress": "node scripts/smoke-compress.mjs",
     "smoke:tools": "node scripts/smoke-tools.mjs",
     "smoke": "node scripts/smoke.mjs",
     "test:direct": "node scripts/test-direct.mjs",

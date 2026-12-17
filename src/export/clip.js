@@ -69,7 +69,7 @@ export function readClip(file,signal){
   });
 }
 
-async function verifyGif(blob,plan,signal){
+export async function verifyGif(blob,plan,signal){
   const error='动图校验失败，请缩短片段后重试。';
   if(typeof ImageDecoder!=='function'){
     const image=await createImageBitmap(blob);

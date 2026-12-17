@@ -22,12 +22,12 @@ namespace PackLens {
             }
             return new{drives,pending=Stage.Pending};
         }
-        internal static string DefaultFolder(string root,bool images=false){
+        internal static string DefaultFolder(string root,bool images=false,bool compressed=false){
             var disk=DriveInfo.GetDrives().FirstOrDefault(d=>d.Name==root && d.IsReady &&
                 (d.DriveType==DriveType.Fixed || d.DriveType==DriveType.Removable));
             if(disk==null)throw new IOException("所选磁盘不可用。");
             var path=disk.Name;
-            foreach(var leaf in new[]{"PackLens",images?"Pictures":"Extracted"}){
+            foreach(var leaf in new[]{"PackLens",compressed?"Compressed":images?"Pictures":"Extracted"}){
                 Output.CheckDirectory(path);
                 path=Path.Combine(path,leaf);
                 Directory.CreateDirectory(path);Output.CheckDirectory(path);

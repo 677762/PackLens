@@ -61,6 +61,7 @@ namespace PackLens {
         }
         public string Commit(){return Publish(expected);}
         // Compressed length is unknown until ZipArchive writes the central directory.
+        internal long Written { get{return stream.Position;} }
         internal string CommitPackage(){
             if(stream.Position<22||stream.Position>expected)throw new IOException("压缩包写入长度异常。");
             return Publish(stream.Position);
@@ -68,13 +69,22 @@ namespace PackLens {
         string Publish(long actual){
             if(stream.Position!=actual)throw new IOException("写入长度不符。");
             stream.Flush(true);stream.Dispose();stream=null;
-            CheckDirectory(parent);
+            string leaf=PublishPrepared(parent,name,temp);
+            published=true;
+            return leaf;
+        }
+        internal static string PublishPrepared(string parent,string name,string temp){
+            CheckDirectory(parent);Leaf(name);
+            if(!String.Equals(Path.GetDirectoryName(Path.GetFullPath(temp)).TrimEnd(Path.DirectorySeparatorChar),
+                              Path.GetFullPath(parent).TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase)||
+               (File.GetAttributes(temp)&FileAttributes.ReparsePoint)!=0)
+                throw new IOException("临时输出路径异常。");
             var ext=Path.GetExtension(name);
             for(int i=1;i<=10000;i++){
                 string next=i==1?name:Path.GetFileNameWithoutExtension(name)+" ("+i+")"+ext;
                 var dest=Path.Combine(parent,next);
                 if(Directory.Exists(dest)||File.Exists(dest)) continue;
-                try{File.Move(temp,dest);published=true;return next;}
+                try{File.Move(temp,dest);return next;}
                 catch(IOException){if(!File.Exists(dest)&&!Directory.Exists(dest))throw;}
             }
             throw new IOException("输出文件重名过多。");

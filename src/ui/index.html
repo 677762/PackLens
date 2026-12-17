@@ -7,6 +7,7 @@
 <style>/*STYLE*/</style></head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+ <symbol id="i-shrink" viewBox="0 0 24 24"><path d="m3 3 6 6M4 9h5V4m12-1-6 6m0-5v5h5M3 21l6-6m-5 0h5v5m12 1-6-6m0 5v-5h5"/></symbol>
  <symbol id="i-rename" viewBox="0 0 24 24"><path d="m14 6 4 4M3 21l5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L4 16Zm10 0h8"/></symbol>
  <symbol id="i-disk" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M3 15 6 5Q6.5 4 8 4H16Q17.5 4 18 5L21 15M6.5 16.5h1m3 0h1"/></symbol>
  <symbol id="i-unpack" viewBox="0 0 24 24"><path d="m3 8 9 5 9-5v10l-9 5-9-5ZM12 13v10M3 8l5-3m13 3-5-3M12 1v8M9 6l3 3 3-3"/></symbol>
@@ -209,6 +210,56 @@
   <div class="submit"><button class="primary" id="makeSubmit" data-icon="box" disabled>开始制作</button></div>
  </aside>
 </section>
+<section id="compressPane" class="toolPane" hidden aria-label="智能压缩">
+ <div class="desk">
+  <div class="heading"><h1>待压缩文件</h1><span id="shCount"></span><button id="shClear" class="plain" hidden>清空</button></div>
+  <div class="waiting" id="shEmpty">
+   <svg id="shArt" viewBox="0 0 284 124" aria-hidden="true">
+    <defs><pattern id="shDots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="var(--brand)" opacity=".26"/></pattern></defs>
+    <rect width="284" height="124" fill="url(#shDots)"/>
+    <g stroke="var(--brand)" fill="var(--tint)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+     <rect x="38" y="24" width="68" height="81" rx="7" transform="rotate(-9 72 65)"/>
+     <rect x="52" y="19" width="67" height="81" rx="7" fill="var(--pane)"/>
+     <path d="M65 78V45h41v33Z" fill="var(--tint)"/><path d="m65 73 12-13 9 9 8-7 12 11"/><circle cx="94" cy="53" r="2"/>
+     <path d="M134 61h32m-8-8 8 8-8 8"/>
+    </g>
+    <g fill="none" stroke="var(--check)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+     <rect x="195" y="38" width="38" height="46" rx="5" fill="var(--pane)"/>
+     <path d="M204 54h19m-19 8h19m-19 8h11M181 40V27h14m52 55v13h-14m14-55V27h-14m-52 55v13h14"/>
+    </g>
+   </svg>
+   <h2>拖入想要变小的文件</h2><p id="shSupport"></p>
+   <div class="row"><button class="primary" id="shAdd" data-icon="add">选择文件</button><button id="shFolder" data-icon="folder">选择文件夹</button></div>
+  </div>
+  <div id="shWork" hidden>
+   <div class="picPair" id="shPair">
+    <figure><figcaption>原文件 <small id="shIn"></small></figcaption><div id="shBefore"></div></figure>
+    <figure><figcaption>压缩预览 <small id="shOut"></small></figcaption><div id="shAfter"></div></figure>
+   </div>
+   <div id="shZip" hidden><div class="row"><b data-icon="folder">压缩包内容</b><small id="shZipCount"></small></div><ul id="shMembers"></ul></div>
+   <div id="shStats" role="status"><div class="row"><span id="shSize"></span><strong id="shSaving"></strong></div><div id="shTrack"><div id="shBar"></div></div></div>
+   <div id="shList" aria-label="压缩列表"></div>
+  </div>
+  <div class="resultLine" id="shResult" hidden><strong></strong><button id="shOpen" class="plain" data-icon="open">打开文件夹</button></div>
+ </div>
+ <aside class="settings">
+  <div class="settingsBody">
+   <h2>压缩方式</h2>
+   <div id="shModes">
+    <label><input type="radio" name="shMode" value="light"><span>轻度压缩<small>尽量保留画面细节</small></span></label>
+    <label><input type="radio" name="shMode" value="normal" checked><span id="shNormal">推荐压缩<small>兼顾清晰度和文件大小</small></span></label>
+    <label><input type="radio" name="shMode" value="strong"><span>极限压缩<small>文件更小，画质会降低</small></span></label>
+    <label><input type="radio" name="shMode" value="target"><span>指定大小<small>每份成品都不超过设定值</small></span></label>
+   </div>
+   <div id="shLimit" class="row" hidden><label for="shNumber">每份最多</label><div class="textField"><input type="number" min="0.001" step="any" value="10" id="shNumber"></div><select id="shUnit" aria-label="大小单位"><option>MB</option><option>KB</option></select></div>
+   <label class="inlineCheck" id="shPngRow" hidden><input type="checkbox" id="shPng">PNG 保持原格式</label>
+   <p id="shHint"></p>
+   <p class="row" id="shKeep" data-icon="shield">另存副本，原文件保持不变</p>
+  </div>
+  <div id="shOutput"></div>
+  <div class="submit"><button id="shStart" class="primary" data-icon="shrink" disabled>开始压缩</button></div>
+ </aside>
+</section>
 <section id="convertPane" class="toolPane" hidden aria-label="图片与视频转换">
  <div class="desk">
   <div class="heading"><h1>待转换文件</h1><span id="picCount"></span><button id="picClear" class="plain" hidden>清空</button></div>
@@ -326,6 +377,8 @@
 <p>制作后默认逐份复查，复用时比对原包，新建时核对源文件清单和内容。网页版检查下载前的成品。未校验、失败或取消时，已保存的文件不会自动删除。</p>
 <h3>制作伪装包</h3><p>拖入文件或文件夹，勾选 PNG、JPG、WebP、GIF、MP4 或普通 ZIP。每个选项生成一个文件，先核对输出预览和空间。单个完整 ZIP、7z 或 RAR 可以直接加封面，勾选原包副本时会另存一份。取消复用会把原文件压进新 ZIP。保留相对路径，跳过空目录。</p>
 <p>已有封面和内层压缩包通过检查后，可取出内层包直接换封面。点「更换封面」选择图片或 MP4 短片，最大 1.5 MiB、800 万像素，自动匹配格式。不同格式的自选封面分别保留。封面不提供保密功能，请发送原文件。部分看图或播放软件可能不支持附带数据的文件。完成后可转到解压分析。网页版多选后点击「保存全部」，浏览器不支持选择目录时请逐个下载。</p>
+<h3>智能压缩</h3><p>选「推荐压缩」就能直接用。需要控制附件大小时，选「指定大小」，输入每份的上限，1 MB 等于 1000 KB。图片与 GIF 会自动预览。桌面版可压缩 MP4 并试看前两秒，需本机有 FFmpeg。普通文件和整个文件夹会无损打成 ZIP。无法变小、原文件已达标或压不到目标时会跳过，原因显示在列表里。</p>
+<h3>智能压缩</h3><p>想让照片、GIF 或 MP4 变小，拖入文件后直接点「开始压缩」。想限制附件大小，选「指定大小」并填写每份的上限。单独添加的图片和动图可以预览。整文件夹和普通文件会无损打成 ZIP，文件夹里的图片保持原样。输出单独保存，没有变小或达不到目标的会跳过。压缩 MP4 需要 Windows 桌面版和本机 FFmpeg，保留第一条音轨。</p>
 <h3>图片与视频转换</h3><p>把照片或文件夹拖进来，点 JPG、PNG 或 WebP，再点「开始转换」。勾选「多选」可以一次保存多种格式。更多设置可以缩小尺寸、改画质或背景颜色。默认移除拍摄和定位信息，原图始终保留。拖入动态 GIF、WebP 或 PNG 后选 MP4，可以生成无声视频。预览循环播放，保存时按选择的次数播放，默认一遍。透明部分默认补白，可在更多设置里改颜色。另存静态图时，需确认只取第一帧或第一页。图片里的附加压缩包不会带到新图里。更多格式会按本机可用组件显示。</p>
 <p>拖入 MP4 视频，自动生成循环播放的无声 GIF。默认选前 10 秒，短视频选整段。可以在原视频上暂停并点「用当前时间作起点」或「用当前时间作终点」，也可以直接填写秒数，每段最长 30 秒。每个视频都能单独设置。动图太大时，缩短片段或选小图。</p>
 <h3>更改后缀名</h3><p>拖入单个文件，输入后缀，核对改名前后的文件名。Windows 版可在原目录改名，重名时停止。另存副本时保留原文件。网页版仅下载副本。改后缀不会转换文件格式。</p>

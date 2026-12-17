@@ -1,6 +1,10 @@
-# PackLens 0.11.0 开发交接
+# PackLens 0.12.0 开发交接
 
-先读 [使用说明](README.md)、[架构与格式边界](docs/architecture.md) 和 [实测报告](docs/TEST_REPORT-v0.11.0.md)。离线 HTML 与 Windows x64 桌面版共用同一套页面。发行附件里的完整源码包带有 dist，使用 Git 克隆时需要自行构建。
+先读 [使用说明](README.md)、[架构与格式边界](docs/architecture.md) 和 [实测报告](docs/TEST_REPORT-v0.12.0.md)。离线 HTML 与 Windows x64 桌面版共用同一套页面。发行附件里的完整源码包带有 dist，使用 Git 克隆时需要自行构建。
+
+## 智能压缩测试
+
+构建后运行 node scripts/smoke-compress.mjs 加临时目录参数。脚本使用离线 Chrome 生成并验证透明 PNG、有限循环 GIF、目录 ZIP 和跳过提示。Windows 的 --tools 会测试混合导入及原生大文件 ZIP。若本机有 FFmpeg，可将环境变量 PACKLENS_QA_VIDEO 设置为独立的可播放测试 MP4 路径，建议使用超过 1 MB 的 8 秒 H.264 加 AAC 素材。测试会复制到隔离目录，验证试看、取消、1 MB 目标和重名另存。发行构建不读取测试变量。
 
 ## 动图转换测试
 

@@ -23,7 +23,7 @@ for(const name of ['Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Win
 }
 if(qa)opts.push('/define:QA',tools?'/resource:windows/tools-qa.js,qa.js':'/resource:windows/qa.js,qa.js');
 execFileSync(join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
-  [...opts,'windows/App.cs','windows/Pictures.cs','windows/FileTools.cs','windows/Output.cs','windows/Storage.cs','windows/Seven.cs','windows/Unpack.cs'].map(s=>s[0]==='/'?'/'+s.slice(1).replaceAll('/','\\'):s.replaceAll('/','\\')),{cwd:root,stdio:'inherit',windowsHide:true});
+  [...opts,'windows/App.cs','windows/VideoCompression.cs','windows/Pictures.cs','windows/FileTools.cs','windows/Output.cs','windows/Storage.cs','windows/Seven.cs','windows/Unpack.cs'].map(s=>s[0]==='/'?'/'+s.slice(1).replaceAll('/','\\'):s.replaceAll('/','\\')),{cwd:root,stdio:'inherit',windowsHide:true});
 console.log(exe,statSync(exe).size,'bytes');
 if(test){
   const outputTest=join(dst,'OutputTests.exe');
@@ -91,11 +91,26 @@ if(tools){
   execFileSync(toolsTest,['signal.png','sample.7z','sample5.rar'].map(n=>join(root,'tests/fixtures',n)),{cwd:dst,stdio:'inherit',windowsHide:true,timeout:30000});
   const sample=join(dst,'trial.v1.dat'),orig=join(root,'examples','改后缀.dat');
   copyFileSync(orig,sample);writeFileSync(join(dst,'trial.v1.bak'),'untouched',{flag:'wx'});
+  if(process.env.PACKLENS_QA_VIDEO)copyFileSync(resolve(process.env.PACKLENS_QA_VIDEO),join(dst,'compression.mp4'));
+  writeFileSync(join(dst,'bulk.txt'),Buffer.alloc(33*1024*1024,65),{flag:'wx'});
   execFileSync(exe,[sample],{cwd:dst,windowsHide:true,timeout:110000});
   const read=f=>readFileSync(join(dst,f)),out=f=>read('qa-output/'+f);
   if(existsSync(join(dst,'qa-error.txt')))throw Error(read('qa-error.txt').toString());
   const r=JSON.parse(read('qa-result.json'));console.log(r);
   assert.ok(r.ok);
+  assert.ok(out('配图-压缩.webp').length<=18000);
+  assert.equal(out('配图-压缩.webp').subarray(8,12).toString(),'WEBP');
+  const notes=await inspect(new Blob([out('文字.txt-压缩.zip')]));
+  assert.equal(Buffer.from(await notes.read(notes.entries[0].id)).toString(),'xyz'.repeat(12000));
+  assert.ok(out('bulk.txt-压缩.zip').length<read('bulk.txt').length);
+  if(process.env.PACKLENS_QA_VIDEO){
+    for(const name of ['compression-压缩.mp4','compression-压缩 (2).mp4']){
+      assert.ok(out(name).length<=1000000);
+      assert.equal(out(name).subarray(4,8).toString(),'ftyp');
+    }
+    assert.deepEqual(read('compression.mp4'),readFileSync(resolve(process.env.PACKLENS_QA_VIDEO)));
+    console.log('PASS desktop MP4 compression, preview, target size and conflict numbering');
+  }
   const input=readFileSync(orig);
   assert.ok(!existsSync(sample));
   assert.equal(read('trial.v1.bak').toString(),'untouched');

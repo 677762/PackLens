@@ -32,7 +32,7 @@ const drop=async names=>{
 const input=async(id,files)=>{await p.setInputFiles('#'+id,files);await idle();};
 try{
   await p.goto(pathToFileURL(resolve('dist/index.html')).href);
-  assert.equal(await p.locator('#modules button').count(),6);
+  assert.equal(await p.locator('#modules button').count(),7);
   assert.ok(await p.isVisible('#assistPane'));await shot('assist');
   await press('collapse');assert.ok(await p.isHidden('#module-make span'));await press('collapse');
   await input('picker','examples/改后缀.dat');

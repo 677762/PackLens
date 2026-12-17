@@ -18,7 +18,7 @@ namespace PackLens {
             if(size!=f.Length || Math.Abs(new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds()-time)>1)
                 throw new IOException("源文件已改变，请重新拖入。");
         }
-        static void Validate(string[] paths,long[] sizes,long[] times){
+        internal static void Validate(string[] paths,long[] sizes,long[] times){
             if(paths==null||sizes==null||times==null||paths.Length<1||paths.Length>1000||
                 sizes.Length!=paths.Length||times.Length!=paths.Length)throw new IOException("文件列表不完整。");
             for(int i=0;i<paths.Length;i++)CheckSource(paths[i],sizes[i],times[i]);
@@ -134,7 +134,7 @@ namespace PackLens {
             }
         }
         internal static string[] CreateMany(string dir,string[] names,string[] paths,long[] sizes,long[] times,
-                string[] members,byte[][] covers,string original,int reserve,CancellationToken token,Action<long> progress,long start=0,string[] hashes=null){
+                string[] members,byte[][] covers,string original,int reserve,CancellationToken token,Action<long> progress,long start=0,string[] hashes=null,long? shrinkLimit=null){
             Validate(paths,sizes,times);
             CheckMembers(members,paths.Length);
             if(hashes!=null && hashes.Length!=paths.Length+1)throw new IOException("校验清单不完整。");
@@ -174,7 +174,7 @@ namespace PackLens {
                             using(var src=new FileStream(paths[i],FileMode.Open,FileAccess.Read,FileShare.Read,65536,FileOptions.SequentialScan)){
                                 CheckSource(paths[i],sizes[i],times[i]);
                                 if(start>0)src.Position=start;
-                                var entry=reuse?null:zip.CreateEntry(members[i],CompressionLevel.Fastest);
+                                var entry=reuse?null:zip.CreateEntry(members[i],shrinkLimit.HasValue?CompressionLevel.Optimal:CompressionLevel.Fastest);
                                 var stamp=File.GetLastWriteTime(paths[i]);
                                 if(entry!=null&&stamp.Year>=1980&&stamp.Year<=2107)entry.LastWriteTime=stamp;
                                 using(var sourceHash=hashes==null||reuse?null:SHA256.Create())
@@ -201,6 +201,10 @@ namespace PackLens {
                 token.ThrowIfCancellationRequested();
                 if(read!=total)throw new IOException("源文件长度异常，已停止制作。");
                 if(disk.AvailableFreeSpace<reserve*Storage.GiB)throw new IOException("磁盘容量已低于保护线。");
+                if(shrinkLimit.HasValue){
+                    if(outputs[0].Written>=total)throw new IOException("无损 ZIP 没有变小，已保留原文件。");
+                    if(shrinkLimit.Value>0&&outputs[0].Written>shrinkLimit.Value)throw new IOException("无损 ZIP 超出目标大小，请放宽目标。");
+                }
                 foreach(var dest in outputs)saved.Add(reuse?dest.Commit():dest.CommitPackage());
                 return saved.ToArray();
             }catch(IOException ex){

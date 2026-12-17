@@ -1,4 +1,12 @@
-# PackLens 0.11.0 技术架构
+# PackLens 0.12.0 技术架构
+
+## 智能压缩
+
+src/ui/compress.js 持有独立清单、选择状态和当前预览。切换行或设置会取消旧预览。预览和保存使用相同的编码逻辑，只复用当前项目和设置一致的成品。默认建议输出到可用磁盘下的 PackLens/Compressed。用户已选择的输出位置继续沿用。
+
+src/export/compress.js 按文件头分流。带相对目录的文件保留原始内容进入 ZIP，单独的媒体会先检查是否包含附加包。静态图片在目标模式下先尝试不同画质，必要时按比例缩小。GIF 用 ImageDecoder 解码，再按原延迟逐帧量化，预留透明色。ZIP 超过 32 MiB 输入时，桌面版采用 FileTools.CreateMany 流式写入。ZIP 和媒体均按成品字节数判断是否发布。
+
+windows/VideoCompression.cs 使用固定安装位置中的 FFmpeg 和 FFprobe，输入限宿主分配的文件句柄或 WebView2 提供的本机文件。只接受本地 MOV 解复用器所读的 MP4，关闭外部数据引用。试看最多 2 秒，片段经内存返回。保存时按目标体积和时长分配码率，输出 H.264 和可选 AAC。超过上限最多再试两次。临时文件满足大小、时长、音轨存在性和磁盘空间检查后，才通过 Output.PublishPrepared 移到空闲文件名。
 
 ## MP4 转 GIF
 
@@ -44,7 +52,7 @@ Windows 端在 FileTools.CreateMany 中计算原始压缩数据的 SHA-256。新
 
 ## 功能模块与扩展点
 
-src/ui/modules.js 的 mountModules 创建注册表。当前注册助手、图片转换、制作、分析、校验、改名六个模块。默认进入助手，命令行带文件时切换到分析页。各工厂通过闭包持有状态，切换时只隐藏面板，重用导入栏、输出选择器和底部进度。分组按首次注册顺序生成，侧栏可独立滚动和折叠。窄窗口临时展开，手机宽度改用可横向滚动的导航。当前仅支持随程序打包的可信模块。
+src/ui/modules.js 的 mountModules 创建注册表。当前注册助手、智能压缩、图片与视频转换、制作、分析、校验、改名七个模块。默认进入助手，命令行带文件时切换到分析页。各工厂通过闭包持有状态，切换时只隐藏面板，重用导入栏、输出选择器和底部进度。分组按首次注册顺序生成，侧栏可独立滚动和折叠。窄窗口临时展开，手机宽度改用可横向滚动的导航。当前仅支持随程序打包的可信模块。
 
 1. 在 src/ui/index.html 的 workspace 内放入默认隐藏的面板，分配唯一 ID。在 src/ui 中增加一个模块工厂，采用单行具名导入。由工厂返回 id、title、icon、panel 和 importItems(inputs, signal)。inputs 可以是 File 或包含 file 和相对 path 的记录。
 2. 在 modules.js 中导入工厂，调用 register(factory(api), '文件工具')。省略分组时进入「其他工具」。single、hint、output 分别控制单文件选择、栏内提示和输出目录控件的挂载点。可选的 enter、leave 处理切换，current 提供可转交的单个文件，renamed 接收原件路径变化。接收端需要检查实际数量、类型和文件名。
