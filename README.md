@@ -1,6 +1,19 @@
-# PackLens 0.11.0 本地试用版
+# PackLens 0.11.0
 
 PackLens 在本机转换图片和动图、识别文件、打包、校验、解压和更改文件后缀。打开程序默认进入「智能文件助手」。侧边栏按常用、格式转换、压缩包、文件工具分组，窄窗口可点左下角的按钮展开名称。各模块保留自己的清单与设置，共用本次会话的输出目录。
+
+## 下载 v0.11.0
+
+Windows 11 x64 用户可直接下载单文件 EXE。需要示例和离线网页时，请下载便携 ZIP 并解压。程序未做代码签名。
+
+| 使用方式 | 下载 |
+| --- | --- |
+| Windows 11 x64，双击运行 | [单文件 EXE](https://github.com/677762/PackLens/releases/download/v0.11.0/PackLens-v0.11.0-win-x64.exe) |
+| Windows 便携包，含示例、说明、许可和离线网页 | [便携 ZIP](https://github.com/677762/PackLens/releases/download/v0.11.0/PackLens-v0.11.0-win-x64-portable.zip) |
+| 只用浏览器，下载后离线运行 | [离线 HTML](https://github.com/677762/PackLens/releases/download/v0.11.0/PackLens-v0.11.0.html) |
+| 完整源码、测试和构建好的程序 | [完整项目 ZIP](https://github.com/677762/PackLens/releases/download/v0.11.0/PackLens-v0.11.0-source.zip) |
+
+[版本说明](https://github.com/677762/PackLens/releases/tag/v0.11.0) · [SHA-256 校验文件](https://github.com/677762/PackLens/releases/download/v0.11.0/SHA256SUMS.txt) · [测试报告](docs/TEST_REPORT-v0.11.0.md)
 
 ## 把 MP4 转成 GIF 动图
 
@@ -38,19 +51,6 @@ GIF 没有声音，每帧最多 256 色。动图太大时，可缩短片段、�
 助手自动试读 32 MiB 以内、展开后不超过 256 MiB 的独立包。更大的包可以转到 Windows 版「完整性校验」。该模块可对 ZIP、7z、RAR 试读校验，不额外保存解压副本。加密包需要正确密码，分卷请在「解压分析」中整组导入。文件特征和校验值都无法证明程序可安全运行。
 
 ![PackLens 0.8.0 校验带封面的压缩包](docs/verify-v0.8.0.png)
-
-## 已公开的 v0.7.0 下载
-
-下方链接对应 0.7.0 公开版。0.11.0 的本地试用文件和[测试说明](docs/TEST_REPORT-v0.11.0.md)随本次构建提供。
-
-| 使用方式 | 下载 |
-| --- | --- |
-| Windows 11 x64，双击运行 | [单文件 EXE](https://github.com/677762/PackLens/releases/download/v0.7.0/PackLens-v0.7.0-win-x64.exe) |
-| Windows 便携包，含示例、说明、许可和离线网页 | [便携 ZIP](https://github.com/677762/PackLens/releases/download/v0.7.0/PackLens-v0.7.0-win-x64-portable.zip) |
-| 只用浏览器，下载后离线运行 | [离线 HTML](https://github.com/677762/PackLens/releases/download/v0.7.0/PackLens-v0.7.0.html) |
-| 完整源码、测试和构建好的程序 | [完整项目 ZIP](https://github.com/677762/PackLens/releases/download/v0.7.0/PackLens-v0.7.0-source.zip) |
-
-[版本说明](https://github.com/677762/PackLens/releases/tag/v0.7.0) · [SHA-256 校验文件](https://github.com/677762/PackLens/releases/download/v0.7.0/SHA256SUMS.txt) · [测试报告](docs/TEST_REPORT-v0.7.0.md)
 
 ## 制作伪装包
 
