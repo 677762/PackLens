@@ -1,0 +1,303 @@
+using System;
+using System.IO;
+using System.Drawing;
+using System.Linq;
+using System.Reflection;
+using System.Collections.Generic;
+using System.Windows.Forms;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Diagnostics;
+using System.Web.Script.Serialization;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+[assembly:AssemblyTitle("PackLens")]
+[assembly:AssemblyProduct("PackLens")]
+[assembly:AssemblyVersion("0.4.1.0")]
+[assembly:AssemblyFileVersion("0.4.1.0")]
+
+namespace PackLens {
+    static class Boot {
+        #if QA
+        public static readonly string Home=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"qa-profile");
+#else
+        public static readonly string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PackLens");
+#endif
+        public static byte[] Resource(string name){
+            using(Stream s=typeof(Boot).Assembly.GetManifestResourceStream(name))
+            using(var mem=new MemoryStream()){s.CopyTo(mem);return mem.ToArray();}
+        }
+        static Assembly Resolve(object sender,ResolveEventArgs e){
+            var name=new AssemblyName(e.Name).Name;
+            if(name!="Microsoft.Web.WebView2.Core" && name!="Microsoft.Web.WebView2.WinForms")return null;
+            return Assembly.Load(Resource(name+".dll"));
+        }
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool SetProcessDPIAware();
+        [STAThread] static void Main(string[] args){
+            AppDomain.CurrentDomain.AssemblyResolve+=Resolve;
+            try{
+                SetProcessDPIAware();
+                Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+                Start(args);
+            } catch(Exception ex){
+#if QA
+                File.WriteAllText("qa-error.txt",ex.ToString());
+#else
+                MessageBox.Show("请检查 Edge WebView2 运行时。\n"+ex.Message,"PackLens");
+#endif
+            }
+        }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void Start(string[] args){
+            var bin=Resource("WebView2Loader.dll");
+            string path=Path.Combine(Home,"loader-1.0.3405.78-x64");
+            Directory.CreateDirectory(path);
+            string dll=Path.Combine(path,"WebView2Loader.dll");
+            if(!File.Exists(dll)){
+                using(var f=new FileStream(dll,FileMode.CreateNew,FileAccess.Write,FileShare.None))f.Write(bin,0,bin.Length);
+            }
+            using(var handle=new FileStream(dll,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                using(var sha=SHA256.Create()){
+                    if(!sha.ComputeHash(bin).SequenceEqual(sha.ComputeHash(handle)))throw new IOException("WebView2Loader 校验失败。");
+                }
+                CoreWebView2Environment.SetLoaderDllFolderPath(path);
+                Application.Run(new Window(args));
+            }
+        }
+    }
+
+    public class Request {
+        public int id {get;set;}
+        public string op {get;set;}
+        public string name {get;set;}
+        public long size {get;set;}
+        public long start {get;set;}
+        public long[] sizes {get;set;}
+        public int[] inputIds {get;set;}
+        public long[] times {get;set;}
+        public string data {get;set;}
+        public bool sub {get;set;}
+    }
+    sealed class Window : Form {
+        const string Page="https://packlens.invalid/index.html";
+        readonly WebView2 view=new WebView2{Dock=DockStyle.Fill};
+        readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=3600000};
+        CoreWebView2 core;
+        CoreWebView2Environment env;
+        string destination,subdir;
+        string[] inputs=new string[0];
+        readonly string[] launch;
+        static void Collect(string path,string relative,int depth,List<string> files,List<string> paths,ref int seen){
+            if(depth>48 || ++seen>10000)throw new IOException("目录层级过深或项目过多，请分批导入。");
+            var attr=File.GetAttributes(path);
+            if((attr&FileAttributes.ReparsePoint)!=0)return;
+            if((attr&FileAttributes.Directory)!=0){
+                foreach(var next in Directory.EnumerateFileSystemEntries(path)){
+                    Collect(next,relative+"/"+Path.GetFileName(next),depth+1,files,paths,ref seen);
+                }
+            }else{
+                if(files.Count>=1000)throw new IOException("一次最多导入 1,000 个文件。");
+                files.Add(path);paths.Add(relative);
+            }
+        }
+        Output output;
+        CancellationTokenSource cancel;
+        bool closing;
+#if QA
+        long hostPeak,peakSum;
+#endif
+        readonly byte[] html=Boot.Resource("index.html");
+        public Window(string[] files){
+            launch=files.Where(p=>Path.IsPathRooted(p)&&(File.Exists(p)||Directory.Exists(p))).ToArray();
+            Text="PackLens 0.4.1  ·  游戏资源工作台"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            var area=Screen.PrimaryScreen.WorkingArea;
+            Width=Math.Min(1420,area.Width-32);Height=Math.Min(900,area.Height-32);
+            MinimumSize=new Size(830,590);StartPosition=FormStartPosition.CenterScreen;
+            BackColor=view.DefaultBackgroundColor=Color.FromArgb(20,24,32);
+            Controls.Add(view);Shown+=Init;
+            FormClosing+=(s,e)=>{
+                if(cancel!=null){closing=true;cancel.Cancel();e.Cancel=true;return;}
+                if(output!=null){output.Dispose();output=null;}
+            };
+        }
+        async void Init(object sender,EventArgs args){
+            try{
+                env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Boot.Home,"WebView"));
+                await view.EnsureCoreWebView2Async(env);
+                core=view.CoreWebView2;
+                core.Settings.AreHostObjectsAllowed=false;
+                core.Settings.AreDevToolsEnabled=false;
+                core.Settings.AreDefaultContextMenusEnabled=false;
+                core.Settings.IsStatusBarEnabled=false;
+                core.Settings.IsPasswordAutosaveEnabled=false;
+                core.Settings.IsGeneralAutofillEnabled=false;
+                bool initial=true;
+                core.NavigationStarting+=(s,e)=>{
+                    if(e.Uri!=Page || !initial){e.Cancel=true;return;}
+                    initial=false;
+                };
+                core.NewWindowRequested+=(s,e)=>e.Handled=true;
+                core.AddWebResourceRequestedFilter("https://*/*",CoreWebView2WebResourceContext.All);
+                core.WebResourceRequested+=(s,e)=>{
+                    if(e.Request.Uri==Page)e.Response=env.CreateWebResourceResponse(new MemoryStream(html,false),200,"OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+                    else e.Response=env.CreateWebResourceResponse(null,403,"Forbidden","");
+                };
+                core.WebMessageReceived+=Message;
+                #if QA
+                var samples=new System.Windows.Forms.Timer{Interval=150};
+                samples.Tick+=(s,e)=>{
+                    try{
+                        long total;
+                        using(var proc=Process.GetCurrentProcess()){
+                            hostPeak=Math.Max(hostPeak,proc.PeakWorkingSet64);total=proc.WorkingSet64;
+                        }
+                        foreach(var child in env.GetProcessInfos()){
+                            using(var proc=Process.GetProcessById(child.ProcessId)) total+=proc.WorkingSet64;
+                        }
+                        peakSum=Math.Max(peakSum,total);
+                    }catch{}
+                };
+                samples.Start();
+                var timer=new System.Windows.Forms.Timer{Interval=300000};
+                timer.Tick+=(s,e)=>Close();timer.Start();
+#endif
+                core.Navigate(Page);
+            }catch(Exception ex){
+#if QA
+                File.WriteAllText("qa-error.txt",ex.ToString());
+#else
+                MessageBox.Show("启动失败，请检查 Edge WebView2。\n"+ex.Message,"PackLens");
+#endif
+                Close();
+            }
+        }
+        void Send(object reply){
+            if(!IsDisposed && !closing)core.PostWebMessageAsJson(json.Serialize(reply));
+        }
+        string Choose(){
+#if QA
+            var d=Path.Combine(Environment.CurrentDirectory,"qa-output");
+            Directory.CreateDirectory(d);return d;
+#else
+            using(var picker=new FolderBrowserDialog{Description="选择 PackLens 输出目录",SelectedPath=destination??"",ShowNewFolderButton=true}){
+                return picker.ShowDialog(this)==DialogResult.OK?picker.SelectedPath:null;
+            }
+#endif
+        }
+        string OutputRoot(Request q){
+            var dir=q.sub?subdir:destination;
+            if(String.IsNullOrEmpty(dir))throw new IOException("请先选择输出目录。");
+            Output.CheckDirectory(dir);return dir;
+        }
+        string Archive(Request q){
+            var n=Output.Leaf(q.name);
+            if(!Regex.IsMatch(n,@"\.(zip|rar|7z|r\d{2,})$",RegexOptions.IgnoreCase))
+                throw new IOException("只允许保存压缩包。");
+            return n;
+        }
+        async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
+                        if(e.Source!=Page || closing || IsDisposed)return;
+            int id=0;
+            try{
+                var q=json.Deserialize<Request>(e.WebMessageAsJson);id=q.id;
+                string result="";
+                if(q.op=="cancel"){if(cancel!=null)cancel.Cancel();return;}
+                if(cancel!=null)throw new IOException("正在写入，请等待当前任务结束。");
+                switch(q.op){
+                    case "ready":
+                        if(launch.Length>0){
+                            var files=new List<string>();var names=new List<string>();
+                            await Task.Run(()=>{
+                                int seen=0;
+                                foreach(var path in launch)
+                                    Collect(path,Path.GetFileName(path.TrimEnd('\\')),0,files,names,ref seen);
+                            });
+                            if(files.Count==0)throw new IOException("没有可读取的常规文件。");
+                            inputs=files.ToArray();
+                            var handles=new List<object>();
+                            foreach(var p in inputs)handles.Add(env.CreateWebFileSystemFileHandle(p,CoreWebView2FileSystemHandlePermission.ReadOnly));
+                            core.PostWebMessageAsJson(json.Serialize(new{op="import",names}),handles);
+                            // Keep an immutable allowlist for files supplied on the command line.
+                        }
+#if QA
+                        await core.ExecuteScriptAsync(System.Text.Encoding.UTF8.GetString(Boot.Resource("qa.js")));
+#endif
+                        break;
+#if QA
+                    case "qa":
+                        File.WriteAllText("qa-result.json",q.data);
+                        File.WriteAllText("qa-memory.json",json.Serialize(new{hostPeak,peakSum}));Close();return;
+#endif
+                    case "choose":
+                        var folder=Choose();
+                        if(folder!=null){
+                            Output.CheckDirectory(folder);destination=folder;subdir=null;result=folder;
+                        }
+                        break;
+                    case "open":
+                        Process.Start(new ProcessStartInfo(OutputRoot(q)){UseShellExecute=true});break;
+                    case "dir":
+                        subdir=Output.FreshDirectory(OutputRoot(q),q.name);
+                        result=Path.GetFileName(subdir);break;
+                    case "copy":
+                    case "prefix":
+                        if((q.op=="prefix")!=(output!=null))throw new IOException("写入状态错误。");
+                        var paths=q.inputIds==null?
+                            e.AdditionalObjects.Cast<CoreWebView2File>().Select(f=>f.Path).ToArray():
+                            q.inputIds.Select(i=>inputs[i]).ToArray();
+                        if(paths.Length==0 || paths.Any(String.IsNullOrWhiteSpace))throw new IOException("无法获取源文件，请重新导入。");
+                        var target=OutputRoot(q);var name=Archive(q);
+                        var progress=new Progress<long>(value=>Send(new{id,progress=value}));
+                        cancel=new CancellationTokenSource();
+                        try {
+                            result=await Task.Run(()=>Output.Copy(target,name,paths,q.sizes,q.times,q.start,q.size,
+                                cancel.Token,((IProgress<long>)progress).Report,output));
+                        } finally {
+                            cancel.Dispose();cancel=null;
+                            if(closing)Close();
+                        }
+                        break;
+                    case "begin":
+                    case "asset":
+                        if(output!=null)throw new IOException("上个文件未关闭。");
+                        var dest=OutputRoot(q);
+                        string leaf;
+                        if(q.sub){
+                            if(q.size<0 || q.size>128L*1024*1024)throw new IOException("超出单项限制。");
+                            var pieces=q.name.Split('/');
+                            if(pieces.Length>128)throw new IOException("目录层级过深。");
+                            foreach(var p in pieces.Take(pieces.Length-1)){
+                                dest=Path.Combine(dest,Output.Leaf(p));Directory.CreateDirectory(dest);Output.CheckDirectory(dest);
+                            }
+                            leaf=Output.Leaf(pieces.Last());
+                        }else if(q.op=="asset"){
+                            leaf=Output.Leaf(q.name);
+                            if(q.size<0 || q.size>300L*1024*1024 || !Regex.IsMatch(leaf,@"\.(zip|json|txt|bin|png|jpg|gif|webp|wav|mp3|ogg)$",RegexOptions.IgnoreCase))
+                                throw new IOException("不支持此输出格式或大小。");
+                        }else leaf=Archive(q);
+                        output=new Output(dest,leaf,q.size);break;
+                    case "write":
+                        var data=Convert.FromBase64String(q.data);
+                        if(data.Length>2097152)throw new IOException("传输块过大。");
+                        output.Write(data,data.Length);break;
+                    case "end":
+                        try{result=output.Commit();}finally{output.Dispose();output=null;}
+                        break;
+                    case "abort":
+                        if(output!=null){output.Dispose();output=null;}
+                        break;
+                    default:throw new IOException("未知请求。");
+                }
+                Send(new{id,result});
+            }catch(Exception ex){
+#if QA
+                File.AppendAllText("qa-log.txt",ex.ToString()+"\n");
+#endif
+                Send(new{id,error=ex.Message,aborted=ex is OperationCanceledException});
+            }
+        }
+    }
+}

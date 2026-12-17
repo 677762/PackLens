@@ -1,0 +1,5 @@
+{"GiB":1,"node":"v24.21.0","platform":"win32","bytes":1073742068,"scan":0.002,"seconds":1.213,"MiBs":844.2,"baseMiB":42.6,"peakMiB":117.7,"sha256":"26d2b11b711d74fce7b09263554697d29cb9e5508e820139eba0fb092261520b","zipfileCRC":true}
+{"GiB":5,"node":"v24.21.0","platform":"win32","bytes":5368709364,"scan":0.002,"seconds":7.598,"MiBs":673.9,"baseMiB":42.9,"peakMiB":123.9,"sha256":"861aed638b0c67ef816360a549d5b96ab05151d5baff46663ee2617c9331977b","zipfileCRC":true}
+{"GiB":10,"node":"v24.21.0","platform":"win32","bytes":10737418484,"scan":0.002,"seconds":22.228,"MiBs":460.7,"baseMiB":42.8,"peakMiB":120.1,"sha256":"6a64b572654b5354bff560776e126a944aa38bc043aca2c96ec59b74f94304e5","zipfileCRC":true}
+{"GiB":20,"node":"v24.21.0","platform":"win32","bytes":21474836724,"scan":0.002,"seconds":39.848,"MiBs":514,"baseMiB":42.8,"peakMiB":126,"sha256":"15b0d1faf60497e8ee9d3724fa4a1a654a1b64c9d523ad6b67a9c33c59c34518","zipfileCRC":true}
+{"GiB":21,"node":"v24.21.0","platform":"win32","bytes":22548578548,"scan":0.002,"seconds":33.657,"MiBs":638.9,"baseMiB":45.6,"peakMiB":126.7,"sha256":"14c3e648d7f96be5a5f0492f144b6e89df95c6d8bbcbe0511676de9de967138d","zipfileCRC":true}

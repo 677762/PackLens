@@ -1,0 +1,5 @@
+{"GiB":1,"bytes":1073742068,"copyMs":762,"hostPeak":81596416,"workingSetSumSample":490852352,"cancellation":true,"retry":true,"sha256":"26d2b11b711d74fce7b09263554697d29cb9e5508e820139eba0fb092261520b","zipfileCRC":true}
+{"GiB":5,"bytes":5368709364,"copyMs":4572,"hostPeak":81530880,"workingSetSumSample":509517824,"cancellation":true,"retry":true,"sha256":"861aed638b0c67ef816360a549d5b96ab05151d5baff46663ee2617c9331977b","zipfileCRC":true}
+{"GiB":10,"bytes":10737418484,"copyMs":20109,"hostPeak":81547264,"workingSetSumSample":529317888,"cancellation":true,"retry":true,"sha256":"6a64b572654b5354bff560776e126a944aa38bc043aca2c96ec59b74f94304e5","zipfileCRC":true}
+{"GiB":20,"bytes":21474836724,"copyMs":53451,"hostPeak":81510400,"workingSetSumSample":548220928,"cancellation":true,"retry":true,"sha256":"15b0d1faf60497e8ee9d3724fa4a1a654a1b64c9d523ad6b67a9c33c59c34518","zipfileCRC":true}
+{"GiB":21,"bytes":22548578548,"copyMs":22545,"hostPeak":81465344,"workingSetSumSample":534437888,"cancellation":true,"retry":true,"sha256":"14c3e648d7f96be5a5f0492f144b6e89df95c6d8bbcbe0511676de9de967138d","zipfileCRC":true}

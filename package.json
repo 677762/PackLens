@@ -1,0 +1,16 @@
+{
+  "name": "packlens",
+  "version": "0.4.1",
+  "private": true,
+  "type": "module",
+  "description": "本地游戏资源包识别、预览与导出框架",
+  "engines": { "node": ">=22.15" },
+  "scripts": {
+    "windows": "node scripts/windows.mjs",
+    "package": "python scripts/package.py",
+    "smoke": "node scripts/smoke.mjs",
+    "test:windows": "node scripts/windows.mjs --test",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; img-src blob: data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>PackLens · 游戏资源工作台</title>
+<style>/*STYLE*/</style></head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+ <symbol id="mark" viewBox="0 0 100 100">
+  <path fill="#b0a1ff" d="M5 26 45 5 85 26 45 47Z"/><path d="m25 15 40 21" stroke="#f9faff" stroke-width="6"/>
+  <path fill="#7765e6" d="M5 31 43 51V92L5 72Z"/><path fill="#594ab7" d="M47 51 85 31V72L47 92Z"/>
+  <path stroke="#1b1f2e" d="m65 65 26 26" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="66" cy="66" r="23" fill="#192133"/>
+  <path stroke="#70ebcb" d="m77 77 14 14" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="66" cy="66" r="17.5" fill="none" stroke="#70ebcb" stroke-width="7"/>
+ </symbol>
+ <symbol id="i-add" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+ <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7q2 0 2 2v2M3 19l3-8h16l-3 9H4q-1 0-1-1Z"/></symbol>
+ <symbol id="i-box" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5M12 12v10M7.5 4.5l9 5"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+ <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 16v4h16v-4"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M9 3A9 9 0 1 0 21 15 10 10 0 0 1 9 3Z"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5.3 1.9c-1.2 1.2-2.3 1.1-2.3 3M12 17h.01"/></symbol>
+ <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></symbol>
+ <symbol id="i-tree" viewBox="0 0 24 24"><path d="M4 4v14h5M4 7h5m3-3h8v6h-8Zm0 11h8v6h-8Z"/></symbol>
+ <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M2 12h20"/></symbol>
+ <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 19 6-5 3 2 5-5 3 3"/></symbol>
+ <symbol id="i-audio" viewBox="0 0 24 24"><path d="M10 17V6l10-2v11M10 10l10-2"/><ellipse cx="6.5" cy="17.5" rx="3.5" ry="3"/><ellipse cx="16.5" cy="15.5" rx="3.5" ry="3"/></symbol>
+ <symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5Zm9 0v6h5M9 13h6m-6 4h5"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+ <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+ <symbol id="i-inbox" viewBox="0 0 24 24"><path d="m2 14 4-9h12l4 9v6H2Zm0 0h6l1 3h6l1-3h6"/></symbol>
+ <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14m0-9H4v15h15v-6"/></symbol>
+</svg>
+<header>
+ <div class="brand"><svg><use href="#mark"/></svg>PackLens<small>APP_VERSION</small></div>
+ <button id="choose" class="primary" data-icon="add">添加文件</button>
+ <button id="folder" data-icon="folder">导入文件夹</button>
+ <input type="file" id="picker" multiple hidden><input type="file" id="folderPick" webkitdirectory multiple hidden>
+ <span class="grow"></span>
+ <div class="switch" aria-label="导入扫描方式"><button id="quick" aria-pressed="true">快速识别</button><button id="deep" data-icon="scan" aria-pressed="false">深度扫描</button></div>
+ <button id="theme" class="icon" title="切换主题" aria-label="切换主题" data-icon="sun"></button>
+ <button id="help" class="icon" aria-label="使用说明" title="使用说明" data-icon="help"></button>
+</header>
+<main>
+ <aside class="library">
+  <div class="heading"><h2 data-icon="inbox">任务列表</h2><span id="jobCount">0</span><button id="reset" class="plain" hidden>清空</button></div>
+  <nav id="jobs" aria-label="任务列表"></nav>
+  <div id="treePanel" hidden><div class="heading"><h2 data-icon="tree">文件树</h2></div>
+    <nav id="tree" aria-label="文件夹筛选"></nav></div>
+  <div id="output"><div class="row"><h3>输出目录</h3><button id="reveal" class="icon" data-icon="open" title="打开输出文件夹" aria-label="打开输出文件夹" hidden></button></div>
+    <button id="target" data-icon="folder"><span id="destination">选择输出目录</span></button>
+  </div>
+ </aside>
+ <section id="center">
+  <div class="heading"><h1 id="title">资源管理</h1><span id="count"></span><button class="plain" id="rescan" data-icon="scan" hidden>深度扫描此文件</button></div>
+  <div id="welcome">
+   <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 280 164">
+     <defs><pattern id="dot" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="1" fill="currentColor" opacity=".32"/></pattern></defs>
+     <rect width="280" height="164" fill="url(#dot)"/>
+     <path d="m45 118 95-35 95 35-95 35Z" fill="currentColor" opacity=".12"/>
+     <path d="m52 118 88-32 88 32-88 32Z" fill="none" stroke="currentColor" stroke-width="1" opacity=".5"/>
+     <path d="M65 58V34h24m102 0h24v24M65 94v24h24m102 0h24V94" stroke="currentColor" fill="none" stroke-width="3.5"/>
+     <image x="77" y="21" width="126" height="105" href="data:image/png;base64,SPRITE" style="image-rendering:pixelated"/>
+     <path d="M58 86h164" stroke="#55e7cb" stroke-width="2.5"/>
+     <path d="M58 86h164" stroke="#55e7cb" stroke-width="10" opacity=".18"/>
+    </svg>
+   </div>
+   <h2>拖入文件或文件夹</h2>
+   <p>识别伪装包，还原完整压缩包，或只提取需要的素材。</p>
+   <div class="row"><button id="browse" data-icon="folder" class="primary">选择文件</button><button id="example" data-icon="box">试用 7z 示例</button></div>
+  </div>
+  <section id="notice" hidden><p id="issue"></p>
+   <form id="password" hidden><input type="password" placeholder="输入已有的解压密码" id="pass" aria-label="解压密码" maxlength="512" required autocomplete="off"><button type="submit">解锁本包</button></form>
+  </section>
+  <div id="tools" hidden>
+   <label class="search" data-icon="search"><input id="query" type="search" placeholder="搜索文件名或路径" aria-label="搜索文件名或路径"></label>
+   <select id="filter" aria-label="资源类型"><option value="">全部类型</option><option value="image">图片</option><option value="audio">音频</option><option value="text">文本</option><option value="archive">容器</option><option value="binary">其他</option></select>
+   <select id="sort" aria-label="排序"><option value="">原始顺序</option><option value="big">从大到小</option><option value="small">从小到大</option><option value="name">按名称</option></select>
+   <div class="switch"><button id="rows" class="icon" data-icon="list" title="列表" aria-label="列表" aria-pressed="true"></button><button id="grid" class="icon" data-icon="grid" title="缩略图" aria-label="缩略图" aria-pressed="false"></button></div>
+  </div>
+  <div id="selectbar" hidden><label><input type="checkbox" id="toggle"><span id="toggleLabel">全选当前包</span></label><button class="plain" id="every">全选所有包</button><button class="plain" id="clear">清空选择</button><span class="grow"></span><span id="folderLabel"></span></div>
+  <div id="entries" hidden><div id="spacer"></div><div id="visible"></div></div>
+  <div id="empty" hidden></div>
+  <div id="bulk" hidden><span id="chosen"></span><span class="grow"></span><button id="folderSave" data-icon="folder">提取到文件夹</button><button class="primary" id="extract" data-icon="save">批量提取 ZIP</button></div>
+ </section>
+ <aside class="inspector">
+  <div class="heading"><h2 data-icon="image">资源预览</h2><span id="verified"></span></div>
+  <div id="display" aria-live="polite"></div>
+  <div id="detail" hidden><strong id="itemName"></strong><p id="itemMeta"></p><div class="row"><button id="download" class="plain" data-icon="save">保存文件</button><button id="nested" class="plain" hidden>打开嵌套包</button></div></div>
+  <section id="formats">
+   <h2>支持格式</h2>
+   <h3>解包与还原</h3><p>ZIP、ZIP64、7z、RAR 4 / 5</p>
+   <h3>资源预览</h3><p>PNG、JPEG、WebP、GIF<br>WAV、OGG、MP3、文本、JSON</p>
+   <h3>仅识别容器</h3><p>UnityFS、Godot PCK</p>
+  </section>
+  <section id="metadata" hidden><div class="metaTop"><h2>容器详情</h2><button id="restore" data-icon="save">还原整个压缩包</button></div>
+   <dl id="facts"></dl><p id="proof"></p>
+  </section>
+ </aside>
+</main>
+<section id="commands" hidden>
+ <button id="report" class="plain" data-icon="list">处理报告</button><button class="plain" id="retry" hidden>重试失败项</button>
+ <span class="grow"></span><span id="restorable"></span><button class="primary" id="all" data-icon="box">批量整包还原</button>
+</section>
+<footer><i id="indicator"></i><span role="status" id="status">就绪</span><progress hidden id="meter" max="1" value="0"></progress><button id="cancel" hidden>取消任务</button><span class="grow"></span><span id="local" data-icon="shield">本机离线处理</span></footer>
+<div id="drop" hidden>松开以导入文件或文件夹</div>
+<dialog id="guide"><div class="heading"><h2>使用说明</h2><button class="icon dismiss" data-icon="close" aria-label="关闭"></button></div>
+<h3>导入与扫描</h3><p>把原文件或整个文件夹拖进窗口。分卷请同批导入，保持原名。快速识别优先检查文件两端、目录和 MP4 结构。深度扫描逐块读取整个文件，适合查找多个压缩包或异常前缀。</p>
+<h3>整包还原</h3><p>选择输出目录，点击「批量整包还原」。无须重新压缩，原密码保留。分卷 RAR 按原卷保存。结构通过不代表全部内容通过校验，请在提取后核对。只处理来源可信且有权使用的文件。</p>
+<h3>资源提取</h3><p>点击条目预览，勾选后可跨包提取。提取结果不再加密。单项上限 128 MiB，每批 3,000 项、合计 256 MiB，预览 32 MiB。嵌套压缩包需手动逐层打开，最多 4 层。取消时保留已完成文件。</p>
+<details><summary>第三方许可</summary><pre>NOTICES_TEXT</pre></details></dialog>
+<dialog id="results"><div class="heading"><h2>处理报告</h2><button class="icon dismiss" data-icon="close" aria-label="关闭"></button></div>
+<div id="logs"></div><button class="primary" id="exportReport" data-icon="save">保存 JSON 报告</button></dialog>
+<noscript>请用支持 JavaScript 的浏览器打开此文件。</noscript>
+<script id="scan-code" type="text/plain">SCAN_JS</script>
+<script id="worker-code" type="text/plain">WORKER_JS</script>
+<script id="wasm" type="application/octet-stream">ENGINE_BIN</script>
+<script id="fixture" type="application/octet-stream">EXAMPLE_DATA</script>
+<script>/*SCRIPT*/</script></body></html>

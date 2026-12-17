@@ -1,0 +1,13 @@
+* text=auto eol=lf
+vendor/** -text
+# The offline builder embeds the stylesheet byte for byte.
+src/ui/style.css -text
+examples/** binary
+tests/fixtures/** binary
+tests/fixtures/*.txt text eol=lf
+*.zip binary
+*.png binary
+*.ico binary
+*.gz binary
+*.dll binary
+*.wasm binary
