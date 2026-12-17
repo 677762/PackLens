@@ -105,7 +105,8 @@ if(sizes[0]==='--fixture'){
   assert.equal(py.status,0,py.stderr);
   console.log(JSON.stringify({...result,sha256:hash,zipfileCRC:true}));
 } else {
-  for(const s of sizes.length?sizes:[1,5,10,20]){
+  if(!sizes.length)throw Error('请明确指定测试大小（GiB）。');
+  for(const s of sizes){
     const n=Number(s);
     if(!Number.isSafeInteger(n)||n<1)throw Error('GiB must be an integer');
     const fs=statfsSync(dir);

@@ -145,6 +145,21 @@ try{
   assert.deepEqual(Object.keys(output).sort(),['改后缀.zip','海风港 (2).zip','海风港.zip'].sort());
   for(const data of Object.values(output))assert.deepEqual(Buffer.from(data),example().zip);
   pass('browser directory streaming to isolated OPFS and automatic numbering');
+  await p.click('#unpack');
+  await p.waitForFunction(()=>document.querySelector('#directDlg').open&&!document.querySelector('#directStart').disabled);
+  assert.equal(await p.locator('#directList input:checked').count(),2);
+  await shot('direct');
+  await p.click('#directStart');
+  await p.waitForFunction(()=>document.querySelector('#directStop').textContent==='完成');
+  assert.match(await status(),/已解包 2 份/);
+  await press('directStop');
+  const treasure=await p.evaluate(async()=>{
+    const root=await window.showDirectoryPicker();
+    const folder=await (await root.getDirectoryHandle('海风港')).getDirectoryHandle('sprites');
+    return Array.from(new Uint8Array(await (await (await folder.getFileHandle('宝箱.png')).getFile()).arrayBuffer()));
+  });
+  assert.deepEqual(Buffer.from(treasure),example().cover);
+  pass('offline browser direct extraction within the existing limits');
   await press('reset');await upload(fx('game.z01'),fx('game.zip'),fx('game.z02'));
   await press('restore');assert.match(await status(),/已保存 1/);
   const merged=await p.evaluate(async()=>{

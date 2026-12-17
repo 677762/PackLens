@@ -16,6 +16,13 @@ PUBLIC_DOCS = {"README.md", "CHANGELOG.md", "THIRD-PARTY.md", "CODEX_HANDOFF.md"
 TOP = PUBLIC_DOCS | {"package.json", ".gitattributes", ".gitignore"}
 DIRS = {"docs", "src", "tests", "vendor", "windows", "scripts", "examples"}
 
+MODULE_FILES = {"src/ui/modules.js", "src/ui/rename.js", "src/ui/make.js", "src/export/create.js",
+                "windows/FileTools.cs", "windows/tools-qa.js", "tests/FileToolsTests.cs", "tests/create.test.mjs",
+                "scripts/smoke-tools.mjs", "docs/TEST_REPORT-v0.6.0.md", "docs/create-v0.6.0.png",
+                "src/export/covers.js", "src/ui/covers/chest.jpg", "src/ui/covers/chest.webp",
+                "src/ui/covers/chest.gif", "src/ui/covers/chest.mp4",
+                "docs/TEST_REPORT-v0.7.0.md", "docs/create-v0.7.0.png"}
+
 
 def require(ok, message):
     if not ok:
@@ -34,7 +41,8 @@ def sources():
     else:
         paths = read("SOURCES.txt").decode().splitlines()
     result = {}
-    for name in sorted(filter(None, paths)):
+    # Include only the explicit module manifest alongside the audited project files.
+    for name in sorted(set(filter(None, paths)) | MODULE_FILES):
         parts = PurePosixPath(name).parts
         require(name in TOP or (len(parts) >= 2 and parts[0] in DIRS), f"未批准的发布路径 {name}")
         require(name == "/".join(parts) and ".." not in parts and not re.search(r'[:\\\x00-\x1f]', name),
@@ -46,6 +54,7 @@ def sources():
     required = ["docs/TEST_REPORT.md", "docs/architecture.md", "docs/interface.png",
                 "vendor/7z/License.txt", "vendor/7z/unRarLicense.txt", "vendor/7z/LGPL-2.1.txt",
                 "vendor/source/source-7z-wasm.tar.gz", "vendor/source/source-7zip-24.09.tar.gz",
+                "vendor/native7z/License.txt", "vendor/native7z/7z.dll", "vendor/source/7z2606-src.tar.xz",
                 "vendor/webview2/LICENSE.txt", "vendor/webview2/NOTICE.txt",
                 "tests/fixtures/rarfile-license.txt", "scripts/package.py", "src/ui/index.html"]
     require(all(name in result for name in required), "缺少源码、说明、第三方源代码或许可")
@@ -83,6 +92,7 @@ def payloads():
             and b"qa-result.json" not in exe and "qa-result.json".encode("utf-16-le") not in exe,
             "需要同版本正式 EXE")
     require(f"<small>{version}</small>".encode() in html and html in exe, "网页与桌面程序不一致")
+    require(files["vendor/native7z/7z.dll"] in exe, "EXE 缺少原生引擎")
     portable = {"PackLens.exe": exe, prefix + ".html": html}
     for name, data in files.items():
         if (name in PUBLIC_DOCS or name.startswith(("examples/", "docs/", "vendor/source/"))

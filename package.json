@@ -1,14 +1,18 @@
 {
   "name": "packlens",
-  "version": "0.4.1",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
-  "description": "本地游戏资源包识别、预览与导出框架",
+  "description": "本地打包、解压分析与文件改名工具",
   "engines": { "node": ">=22.15" },
   "scripts": {
     "windows": "node scripts/windows.mjs",
     "package": "python scripts/package.py",
+    "smoke:tools": "node scripts/smoke-tools.mjs",
     "smoke": "node scripts/smoke.mjs",
+    "test:direct": "node scripts/test-direct.mjs",
+    "bench:direct": "node scripts/benchmark-direct.mjs",
+    "test:tools": "node scripts/windows.mjs --tools",
     "test:windows": "node scripts/windows.mjs --test",
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs"

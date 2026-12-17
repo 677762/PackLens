@@ -9,5 +9,6 @@ tests/fixtures/*.txt text eol=lf
 *.png binary
 *.ico binary
 *.gz binary
+*.xz binary
 *.dll binary
 *.wasm binary

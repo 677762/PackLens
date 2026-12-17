@@ -6,7 +6,7 @@ import { resolve,join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 const [base,...requested]=process.argv.slice(2);
-if(!base || process.platform!=='win32')throw Error('请传入 Windows 临时目录路径。');
+if(!base || !requested.length || process.platform!=='win32')throw Error('请指定 Windows 临时目录及测试大小（GiB）。');
 if(resolve(base).slice(0,2).toLowerCase()===(process.env.SystemDrive||'C:').toLowerCase()
    && process.env.PACKLENS_ALLOW_SYSTEM_DISK!=='1')throw Error('请指定非系统盘临时目录，建议使用 F 盘。');
 const project=fileURLToPath(new URL('../',import.meta.url));
@@ -20,7 +20,7 @@ function removeKnown(file,folder=false){
 }
 try{
 exec(process.execPath,['scripts/windows.mjs','--qa',bench]);
-for(const bytes of (requested.length?requested:[1,5,10,20,21])){
+for(const bytes of requested){
   const GiB=Number(bytes),ref=reference.find(r=>r.GiB===GiB);
   assert.ok(ref,'请先通过 benchmark.mjs 生成对应体积的 SHA-256 基准');
   const work=mkdtempSync(join(bench,'case-'+GiB+'-')),input=join(work,'input.mp4'),out=join(work,'qa-output','input.zip');

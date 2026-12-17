@@ -51,8 +51,8 @@ export function planSelection(packs){
   return {plan,count,size,renamed,base:base+'-已提取'};
 }
 
-// 使用无损存储的标准 ZIP32，避免对原内容做文本解码或有损转换。
-export function zipSink(){
+// 默认使用存储模式，新建包时尝试 Deflate。只保留更小的结果。
+export function zipSink(compress=false){
   const parts=[],central=[],enc=new TextEncoder();
   let offset=0,length=0,count=0;
   return {
@@ -60,20 +60,29 @@ export function zipSink(){
       check(!unsafePath(path) && data instanceof Uint8Array,'PATH','无法输出此路径。');
       const raw=enc.encode(path),sum=crc32(data);
       check(raw.length<=65535 && offset+30+raw.length+data.length<4294967295,'LIMIT','超出 ZIP32 写入范围。');
+      let body=new Blob([data]);
+      if(compress&&data.length&&typeof CompressionStream==='function'){
+        let codec;
+        try{codec=new CompressionStream('deflate-raw');}catch{}
+        if(codec){
+          const packed=await new Response(body.stream().pipeThrough(codec)).blob();
+          if(packed.size<body.size)body=packed;
+        }
+      }
       const buf=new Uint8Array(30), dir=new Uint8Array(46);
       const a=new DataView(buf.buffer), b=new DataView(dir.buffer);
       a.setUint32(0,0x04034b50,true); a.setUint16(4,20,true); a.setUint16(6,0x800,true);
       const now=new Date();
       a.setUint16(10,(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1),true);
       a.setUint16(12,((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate(),true);
-      a.setUint32(14,sum,true);a.setUint32(18,data.length,true);a.setUint32(22,data.length,true);
+      a.setUint32(14,sum,true);a.setUint16(8,body.size<data.length?8:0,true);a.setUint32(18,body.size,true);a.setUint32(22,data.length,true);
       a.setUint16(26,raw.length,true);
       b.setUint32(0,0x02014b50,true);b.setUint16(4,20,true);
       dir.set(buf.subarray(4),6);b.setUint32(42,offset,true);
-      parts.push(buf,raw,new Blob([data]));
+      parts.push(buf,raw,body);
       central.push(dir,raw);
       length+=46+raw.length;
-      offset+=30+raw.length+data.length;
+      offset+=30+raw.length+body.size;
       count++;
     },
     finish(){

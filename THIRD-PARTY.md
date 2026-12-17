@@ -10,6 +10,14 @@
 
 vendor/source/ 内含 7-Zip 24.09 源码和 7z-wasm v1.2.0 的源代码、补丁与构建脚本。运行时使用 vendor/7z 下未改动的 7zz.umd.js 和 7zz.wasm。可以用兼容版本替换这两个文件，运行 npm run build 即可重新组合页面。独立 HTML 的“使用说明”里也保留许可原文。上游库无担保。
 
+## Windows 原生解压引擎
+
+Windows 版直接解包使用 [7-Zip 26.06 x64](https://github.com/ip7z/7zip/releases/tag/26.06) 的原版 7z.dll。© 1999–2026 Igor Pavlov。DLL 的 LGPL、unRAR 限制及 BSD 条款见 [官方分发许可](vendor/native7z/License.txt) 与 [LGPL 2.1](vendor/7z/LGPL-2.1.txt)。相关 unRAR 代码不得用于开发兼容 RAR 的压缩编码器。
+
+- [对应的完整上游源码](vendor/source/7z2606-src.tar.xz) 与构建文件随源码包、便携包提供。
+- 官方 7z2606-x64.exe 的 SHA-256 为 9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec。原生 DLL 的 SHA-256 为 500db9eb17f3c21b729ba41dd02ecfe1823da05028c7e4ba129084cc74cc364e。上游源码包的 SHA-256 为 a4e374c8f864f51df48c2cfd0e1413ec3b2ea030deae852d6a655402ebb61ac4。
+- 可用兼容的自编译版本替换 vendor/native7z/7z.dll，更新 windows/Seven.cs 的 Digest 与展开目录版本名，运行 npm run windows 重新构建。离线网页继续使用 WebAssembly 引擎。
+
 ## Microsoft Edge WebView2
 
 桌面版随附 [Microsoft.Web.WebView2 1.0.3405.78](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3405.78) 的 Core、WinForms 程序集及 win-x64 WebView2Loader.dll。对应的 [许可](vendor/webview2/LICENSE.txt) 与 [声明](vendor/webview2/NOTICE.txt) 随包分发，也可在应用内查看。WebView2 Runtime 由 Windows 环境提供。

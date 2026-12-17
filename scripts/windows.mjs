@@ -1,28 +1,29 @@
 import './build.mjs';
 import './icon.mjs';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync,readFileSync,existsSync,readdirSync,statSync } from 'node:fs';
+import { copyFileSync,writeFileSync,mkdtempSync,readFileSync,existsSync,readdirSync,statSync } from 'node:fs';
 import { resolve,join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { inspect } from '../src/core/inspect.js';
+import { scanFile } from '../src/restore/scan.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const [mode,scratch,...args]=process.argv.slice(2);
-const test=mode==='--test',qa=test||mode==='--qa';
+const tools=mode==='--tools',test=mode==='--test',qa=tools||test||mode==='--qa';
 if(process.platform!=='win32')throw Error('需要 Windows x64 和 .NET Framework 4.8');
 if(qa&&!scratch)throw Error('请指定已有的临时目录');
-const dst=test?mkdtempSync(join(resolve(scratch),'PackLens-QA-')):resolve(scratch||join(root,'dist'));
+const dst=tools||test?mkdtempSync(join(resolve(scratch),'PackLens-QA-')):resolve(scratch||join(root,'dist'));
 const exe=join(dst,'PackLens.exe');
 const opts=['/nologo','/optimize+','/target:winexe','/platform:x64','/codepage:65001','/out:'+exe,
   '/win32icon:windows/PackLens.ico','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
-  '/r:System.Web.Extensions.dll','/resource:dist/index.html,index.html',
+  '/r:System.Web.Extensions.dll','/r:System.IO.Compression.dll','/resource:dist/index.html,index.html','/resource:vendor/native7z/7z.dll,7z.dll',
   '/resource:vendor/webview2/WebView2Loader.dll,WebView2Loader.dll'];
 for(const name of ['Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll']){
   opts.push('/r:vendor/webview2/'+name,'/resource:vendor/webview2/'+name+','+name);
 }
-if(qa)opts.push('/define:QA','/resource:windows/qa.js,qa.js');
+if(qa)opts.push('/define:QA',tools?'/resource:windows/tools-qa.js,qa.js':'/resource:windows/qa.js,qa.js');
 execFileSync(join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
-  [...opts,'windows/App.cs','windows/Output.cs'].map(s=>s[0]==='/'?'/'+s.slice(1).replaceAll('/','\\'):s.replaceAll('/','\\')),{cwd:root,stdio:'inherit',windowsHide:true});
+  [...opts,'windows/App.cs','windows/FileTools.cs','windows/Output.cs','windows/Storage.cs','windows/Seven.cs','windows/Unpack.cs'].map(s=>s[0]==='/'?'/'+s.slice(1).replaceAll('/','\\'):s.replaceAll('/','\\')),{cwd:root,stdio:'inherit',windowsHide:true});
 console.log(exe,statSync(exe).size,'bytes');
 if(test){
   const outputTest=join(dst,'OutputTests.exe');
@@ -57,6 +58,70 @@ if(test){
       if(e.path.endsWith('.png'))assert.deepEqual(saved('宝箱.png'),data);
     }
     assert.equal(JSON.parse(saved('PackLens-报告.json')).length,4);
+    const direct=JSON.parse(saved('PackLens-报告 (2).json'));
+    assert.equal(direct.length,4);
+    assert.ok(direct.every(item=>item.unpack?.status==='done'&&item.unpack.written===16634));
+    assert.equal(new Set(direct.map(item=>item.unpack.output)).size,4);
+    for(const item of direct){
+      for(const e of archive.entries){
+        assert.deepEqual(saved(join(item.unpack.output,e.path)),Buffer.from(await archive.read(e.id)));
+      }
+    }
+    console.log('PASS desktop disk reservation, four direct extractions and JSON report');
+  }else if(args.length===1 && args[0].replaceAll('\\','/').endsWith('/locked.7z')){
+    const json=readFileSync(join(dir,'PackLens-报告.json'),'utf8');
+    assert.doesNotMatch(json,/bad-password|test-code/);
+    const [item]=JSON.parse(json);
+    assert.equal(item.unpack.status,'done');
+    const orig=await inspect(new Blob([readFileSync(join(root,'examples/改后缀.dat'))]));
+    for(const e of orig.entries){
+      assert.deepEqual(readFileSync(join(dir,item.unpack.output,e.path)),Buffer.from(await orig.read(e.id)));
+    }
+    console.log('PASS desktop encrypted archive password retry, contents and report privacy');
   }
   console.log('PASS desktop');
+}
+
+if(tools){
+  const toolsTest=join(dst,'FileToolsTests.exe');
+  execFileSync(join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
+    ['/nologo','/platform:x64','/codepage:65001','/r:System.IO.Compression.dll','/nowarn:0649','/out:'+toolsTest,
+      ...['windows/Output.cs','windows/Storage.cs','windows/FileTools.cs','tests/FileToolsTests.cs'].map(f=>join(root,f))],
+    {cwd:dst,stdio:'inherit',windowsHide:true});
+  execFileSync(toolsTest,['signal.png','sample.7z','sample5.rar'].map(n=>join(root,'tests/fixtures',n)),{cwd:dst,stdio:'inherit',windowsHide:true,timeout:30000});
+  const sample=join(dst,'trial.v1.dat'),orig=join(root,'examples','改后缀.dat');
+  copyFileSync(orig,sample);writeFileSync(join(dst,'trial.v1.bak'),'untouched',{flag:'wx'});
+  execFileSync(exe,[sample],{cwd:dst,windowsHide:true,timeout:110000});
+  const read=f=>readFileSync(join(dst,f)),out=f=>read('qa-output/'+f);
+  if(existsSync(join(dst,'qa-error.txt')))throw Error(read('qa-error.txt').toString());
+  const r=JSON.parse(read('qa-result.json'));console.log(r);
+  assert.ok(r.ok);
+  const input=readFileSync(orig);
+  assert.ok(!existsSync(sample));
+  assert.equal(read('trial.v1.bak').toString(),'untouched');
+  for(const bytes of [read('trial.v1.zip'),out('trial.v1.txt'),out('新建/trial.v1.dat'),out('原包.zip')])assert.deepEqual(bytes,input);
+  assert.deepEqual(out('原包.png').subarray(-input.length),input);
+  for(const name of ['新建.zip','新建 (2).zip']){
+    const zip=await inspect(new Blob([out(name)]));
+    assert.equal(zip.entries.length,1);
+    assert.equal(zip.entries[0].path,'trial.v1.dat');
+    assert.deepEqual(Buffer.from(await zip.read(0)),input);
+  }
+  assert.ok(!readdirSync(join(dst,'qa-output'),{recursive:true}).some(f=>f.endsWith('.partial')));
+  assert.deepEqual(out('trial.v1.bin'),input);
+  assert.deepEqual(out('拖放.png').subarray(-input.length),input);
+  const mixed=await inspect(new Blob([out('合并.png')]));
+  assert.equal(mixed.entries.length,2);
+  for(const e of mixed.entries)assert.deepEqual(Buffer.from(await mixed.read(e.id)),e.path==='trial.v1.zip'?input:out('原包.png'));
+  for(const base of ['全部格式','复用','换封面']){
+    const zip=out(base+'.zip');
+    if(base!=='全部格式')assert.deepEqual(zip,input);
+    else assert.equal((await inspect(new Blob([zip]))).entries.length,2);
+    for(const [ext,type] of [['png','PNG'],['jpg','JPEG'],['webp','WebP'],['gif','GIF'],['mp4','MP4']]){
+      const {archives:[a]}=await scanFile(new Blob([out(base+'.'+ext)]));
+      assert.equal(a.carrier,type);assert.deepEqual(Buffer.from(await a.blob.arrayBuffer()),zip);
+    }
+  }
+  console.log('PASS six outputs per batch, fresh ZIP, reuse, replacement, five byte-identical restores each');
+  console.log('PASS tools: make, restore, direct extraction, copies, conflicts, rename, rewrap, byte identity');
 }

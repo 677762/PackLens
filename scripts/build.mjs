@@ -40,9 +40,12 @@ bundle(resolve(root,'src/ui/app.js'));
 const script = '"use strict";\n'+chunks.join('\n');
 new Script(script);
 const demo = example();
+const covers=Object.fromEntries(['jpg','webp','gif','mp4'].map(ext=>
+  [ext,readFileSync(resolve(root,'src/ui/covers/chest.'+ext)).toString('base64')]));
 const mp4Sample = Buffer.concat([readFileSync(resolve(root,'tests/fixtures/preview.mp4')),demo.zip]);
 const archive=readFileSync(resolve(root,'tests/fixtures/island.7z'));
 const license=['7z-wasm 1.2.0 / 7-Zip 24.09 © Igor Pavlov\nhttps://github.com/use-strict/7z-wasm\nhttps://github.com/ip7z/7zip\nGNU LGPL 2.1+ with unRAR restriction. Source and build scripts are included in PackLens-v'+version+'-source.zip under vendor/source/.',
+  'Windows desktop / 7-Zip 26.06 x64 / https://github.com/ip7z/7zip/releases/tag/26.06',read('vendor/native7z/License.txt'),
   'Windows desktop / Microsoft.Web.WebView2 1.0.3405.78',read('vendor/webview2/LICENSE.txt'),read('vendor/webview2/NOTICE.txt'),
   ...['License.txt','unRarLicense.txt','LGPL-2.1.txt'].map(n=>read('vendor/7z/'+n))].join('\n\n');
 const html = read('src/ui/index.html')
@@ -53,6 +56,7 @@ const html = read('src/ui/index.html')
   .replace('ENGINE_BIN',()=>readFileSync(resolve(root,'vendor/7z/7zz.wasm')).toString('base64'))
   .replace('/*STYLE*/',()=>read('src/ui/style.css'))
   .replace('SPRITE',demo.cover.toString('base64'))
+  .replace('BUILTIN_COVERS',JSON.stringify(covers))
   .replace('EXAMPLE_DATA',archive.toString('base64'))
   .replace('/*SCRIPT*/',()=>script.replaceAll('</script','<\\/script'));
 for (const dir of ['dist','examples']) mkdirSync(resolve(root,dir),{recursive:true});

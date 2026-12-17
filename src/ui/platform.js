@@ -16,6 +16,15 @@ function rpc(op,fields={},objects,progress){
     pending.set(id,{resolve,reject,progress});
     try{
       const message={op,id,...fields};
+      if(['copy','asset','begin','packageFiles','changeSuffix'].includes(op)&&!fields.inPlace){
+        const floor=id=>{
+          const field=document.getElementById(id);
+          check(field.checkValidity()&&Number.isInteger(field.valueAsNumber),'LIMIT','请先在磁盘管理中修正空间保护线。');
+          return field.valueAsNumber;
+        };
+        message.systemReserve=floor('sysFloor');
+        message.otherReserve=floor('otherFloor');
+      }
       if(objects)web.postMessageWithAdditionalObjects(message,objects);
       else web.postMessage(message);
     }catch(e){pending.delete(id);reject(e);}
@@ -38,7 +47,24 @@ export function connect(importFiles,notify){
     if(m.progress!=null){req.progress?.(m.progress);return;}
     pending.delete(m.id);
     if(m.error) req.reject(m.aborted?new DOMException('操作已取消','AbortError'):new Error(m.error));
-    else req.resolve(m.result);
+    else if(m.made){
+      const results=await Promise.all(m.made.map(async(name,i)=>{
+        if(m.firstId==null)return {name};
+        try{
+          const file=await e.additionalObjects[i].getFile();
+          inputIds.set(file,m.firstId+i);
+          return {name,file};
+        }catch{return {name};}
+      }));
+      req.resolve(results);
+    }else if(m.fileId!=null){
+      let file;
+      try{
+        file=await e.additionalObjects[0].getFile();
+        inputIds.set(file,m.fileId);
+      }catch{}
+      req.resolve({name:m.result,file});
+    }else req.resolve(m.result);
   });
   rpc('ready').catch(e=>notify(e.message,true));
 }
@@ -47,6 +73,7 @@ export async function choose(force=false){
   const chosen=desktop?await rpc('choose'):await window.showDirectoryPicker({mode:'readwrite'});
   if(!chosen)throw new DOMException('已取消选择','AbortError');
   target=chosen;
+  if(desktop)window.dispatchEvent(new Event('outputchange'));
   return target;
 }
 export function reveal(){return rpc('open');}
@@ -182,4 +209,59 @@ export async function dropped(transfer,signal){
   }
   for(const e of entries)await visit(e,0);
   return files;
+}
+
+export function diskList(){return rpc('disks');}
+export function cleanStages(){return rpc('clean');}
+export function pauseNative(pause){web.postMessage({op:pause?'pause':'resume'});}
+export async function defaultFolder(root){
+  target=await rpc('defaultFolder',{name:root});
+  window.dispatchEvent(new Event('outputchange'));
+  return target;
+}
+export async function nativeUnpack(spec,options,signal,progress){
+  signal.throwIfAborted();
+  const {fields,patch,files}=spec;
+  const ids=files.every(f=>inputIds.has(f))?files.map(f=>inputIds.get(f)):null;
+  const stop=()=>web.postMessage({op:'cancel'});
+  signal.addEventListener('abort',stop,{once:true});
+  try{
+    if(patch){
+      await rpc('clearPatch');
+      const chunk=384*1024;
+      for(let pos=0;pos<patch.size;pos+=chunk){
+        signal.throwIfAborted();
+        const part=new Uint8Array(await patch.slice(pos,pos+chunk).arrayBuffer());
+        let text='';
+        if(!part.toBase64)for(let i=0;i<part.length;i+=8192)text+=String.fromCharCode(...part.subarray(i,i+8192));
+        await rpc('patch',{data:part.toBase64?part.toBase64():btoa(text)});
+      }
+    }
+    signal.throwIfAborted();
+    return await rpc(options.inspect?'inspect':'unpack',{...fields,inputIds:ids,
+      times:files.map(f=>f.lastModified),sizes:files.map(f=>f.size),password:options.password,
+      reserve:options.reserve,nested:options.nested},ids?null:files,progress);
+  }finally{
+    signal.removeEventListener('abort',stop);
+    if(patch)await rpc('clearPatch').catch(()=>{});
+  }
+}
+
+// Only actual user-supplied files (or prior host-produced read handles) cross the native boundary.
+export async function writeTool(op,items,fields,signal,progress){
+  if(!fields.inPlace)await choose();
+  signal.throwIfAborted();
+  const files=items.map(i=>i.file);
+  const ids=files.map(f=>inputIds.get(f)??-1);
+  const physical=files.filter((f,i)=>ids[i]<0);
+  const stop=()=>web.postMessage({op:'cancel'});
+  signal.addEventListener('abort',stop,{once:true});
+  try{
+    const result=await rpc(op,{...fields,inputIds:ids,sizes:files.map(f=>f.size),
+      times:files.map(f=>f.lastModified)},physical.length?physical:null,progress);
+    return typeof result==='string'?{name:result}:result;
+  }catch(e){
+    if(isVirtual(e))throw Error('无法取得本机文件路径，请先保存到磁盘，再通过「添加文件」选择。');
+    throw e;
+  }finally{signal.removeEventListener('abort',stop);}
 }

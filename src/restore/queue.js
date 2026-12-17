@@ -1,3 +1,4 @@
+import { publicResult } from './direct.js';
 import { check } from '../core/bytes.js';
 import { unsafePath } from '../core/policy.js';
 
@@ -101,6 +102,7 @@ export async function runQueue(tasks,save,{signal,notify=()=>{},retry=false}={})
 
 export function report(tasks) {
   return tasks.map(t=>({
+    ...(t.direct?{unpack:publicResult(t)}:{}),
     input:t.path||t.file.name,format:t.archive?.format||t.hint||'未知',start:t.archive?.start??null,
     endExclusive:t.archive?.uncertain?null:t.archive?.end??null,bytes:t.archive?archiveBytes(t.archive):t.file.size,
     volumes:t.archive?.volumes?.map(v=>v.name),status:t.state||(t.archive?'ready':'unavailable'),

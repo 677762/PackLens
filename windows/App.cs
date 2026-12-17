@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("PackLens")]
 [assembly:AssemblyProduct("PackLens")]
-[assembly:AssemblyVersion("0.4.1.0")]
-[assembly:AssemblyFileVersion("0.4.1.0")]
+[assembly:AssemblyVersion("0.7.0.0")]
+[assembly:AssemblyFileVersion("0.7.0.0")]
 
 namespace PackLens {
     static class Boot {
@@ -80,11 +80,23 @@ namespace PackLens {
         public long[] times {get;set;}
         public string data {get;set;}
         public bool sub {get;set;}
+        public string format {get;set;}
+        public string password {get;set;}
+        public string[] volumes {get;set;}
+        public int reserve {get;set;}
+        public int? systemReserve {get;set;}
+        public int? otherReserve {get;set;}
+        public bool nested {get;set;}
+        public string[] names {get;set;}
+        public string[] covers {get;set;}
+        public bool inPlace {get;set;}
+        public string[] members {get;set;}
     }
     sealed class Window : Form {
         const string Page="https://packlens.invalid/index.html";
         readonly WebView2 view=new WebView2{Dock=DockStyle.Fill};
-        readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=3600000};
+        // At most five 1.5 MiB media covers in base64, plus the bounded member list.
+        readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=12*1024*1024};
         CoreWebView2 core;
         CoreWebView2Environment env;
         string destination,subdir;
@@ -103,6 +115,9 @@ namespace PackLens {
                 files.Add(path);paths.Add(relative);
             }
         }
+        readonly Lazy<byte[]> sevenDll=new Lazy<byte[]>(()=>Boot.Resource("7z.dll"));
+        Work direct;
+        MemoryStream tail;
         Output output;
         CancellationTokenSource cancel;
         bool closing;
@@ -112,7 +127,7 @@ namespace PackLens {
         readonly byte[] html=Boot.Resource("index.html");
         public Window(string[] files){
             launch=files.Where(p=>Path.IsPathRooted(p)&&(File.Exists(p)||Directory.Exists(p))).ToArray();
-            Text="PackLens 0.4.1  ·  游戏资源工作台"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Text="PackLens 0.7.0  ·  文件工作台"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             var area=Screen.PrimaryScreen.WorkingArea;
             Width=Math.Min(1420,area.Width-32);Height=Math.Min(900,area.Height-32);
             MinimumSize=new Size(830,590);StartPosition=FormStartPosition.CenterScreen;
@@ -192,6 +207,12 @@ namespace PackLens {
             if(String.IsNullOrEmpty(dir))throw new IOException("请先选择输出目录。");
             Output.CheckDirectory(dir);return dir;
         }
+        static void CheckOutput(string path,Request q){
+            if(q.size<0)throw new IOException("输出长度无效。");
+            var disk=new DriveInfo(Path.GetPathRoot(path));
+            var reserve=Storage.SystemDisk(disk)?(q.systemReserve??120):(q.otherReserve??20);
+            Storage.Check(path,q.size,q.size,reserve);
+        }
         string Archive(Request q){
             var n=Output.Leaf(q.name);
             if(!Regex.IsMatch(n,@"\.(zip|rar|7z|r\d{2,})$",RegexOptions.IgnoreCase))
@@ -199,12 +220,16 @@ namespace PackLens {
             return n;
         }
         async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
-                        if(e.Source!=Page || closing || IsDisposed)return;
+            if(e.Source!=Page || closing || IsDisposed)return;
             int id=0;
             try{
                 var q=json.Deserialize<Request>(e.WebMessageAsJson);id=q.id;
                 string result="";
                 if(q.op=="cancel"){if(cancel!=null)cancel.Cancel();return;}
+                if(q.op=="pause" || q.op=="resume"){
+                    if(direct!=null)direct.Pause(q.op=="pause");
+                    return;
+                }
                 if(cancel!=null)throw new IOException("正在写入，请等待当前任务结束。");
                 switch(q.op){
                     case "ready":
@@ -227,10 +252,103 @@ namespace PackLens {
 #endif
                         break;
 #if QA
+                    case "qa-file":
+                        var sample=Path.Combine(Environment.CurrentDirectory,"trial.v1.zip");
+                        var eval=json.Deserialize<Dictionary<string,object>>(await core.CallDevToolsProtocolMethodAsync(
+                            "Runtime.evaluate",json.Serialize(new{expression="document.getElementById('qaPick')"})));
+                        var refId=((Dictionary<string,object>)eval["result"])["objectId"];
+                        await core.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",json.Serialize(new{objectId=refId,files=new[]{sample}}));
+                        return;
                     case "qa":
                         File.WriteAllText("qa-result.json",q.data);
                         File.WriteAllText("qa-memory.json",json.Serialize(new{hostPeak,peakSum}));Close();return;
 #endif
+                    case "disks":
+                        Send(new{id,result=Storage.Inventory()});return;
+                    case "clean":
+                        Send(new{id,result=Stage.Clean()});return;
+                    case "defaultFolder":
+                        destination=Storage.DefaultFolder(q.name);subdir=null;result=destination;
+                        break;
+                    case "clearPatch":
+                        if(tail!=null){tail.Dispose();tail=null;}break;
+                    case "patch":
+                        var patch=Convert.FromBase64String(q.data);
+                        if(patch.Length>524288 || (tail==null?0:tail.Length)+patch.Length>34L*1024*1024)
+                            throw new IOException("修正目录或内存包过大。");
+                        if(tail==null)tail=new MemoryStream();
+                        tail.Write(patch,0,patch.Length);break;
+                    case "packageFiles":
+                    case "changeSuffix":
+                        if(output!=null || q.sub)throw new IOException("写入状态错误。");
+                        // Non-negative IDs refer to host-issued handles. Negative slots consume ordinary drops in order.
+                        if(q.inputIds==null||q.inputIds.Length>1000)throw new IOException("输入标记无效。");
+                        var dropped=e.AdditionalObjects==null?new Queue<string>():new Queue<string>(e.AdditionalObjects.Cast<CoreWebView2File>().Select(f=>f.Path));
+                        var selected=q.inputIds.Select(i=>i==-1?dropped.Dequeue():inputs[i]).ToArray();
+                        if(dropped.Count!=0)throw new IOException("文件列表不匹配。");
+                        bool rename=q.op=="changeSuffix",original=rename&&q.inPlace;
+                        var root=original?null:OutputRoot(q);
+                        int floor=original?0:Storage.SystemDisk(new DriveInfo(Path.GetPathRoot(root)))?(q.systemReserve??120):(q.otherReserve??20);
+                        var bytesDone=new Progress<long>(value=>Send(new{id,progress=value}));
+                        Action<long> report=((IProgress<long>)bytesDone).Report;
+                        cancel=new CancellationTokenSource();
+                        try{
+                            if(!rename){
+                                if(q.covers==null||q.covers.Length>6)throw new IOException("输出列表无效。");
+                                var made=await Task.Run(()=>FileTools.CreateMany(root,q.names,selected,q.sizes,q.times,q.members,
+                                    q.covers.Select(s=>s==null?null:Convert.FromBase64String(s)).ToArray(),q.format,floor,cancel.Token,report,q.start));
+                                try{
+                                    var files=made.Select(n=>Path.Combine(root,n)).ToArray();
+                                    var handles=files.Select(p=>(object)env.CreateWebFileSystemFileHandle(p,CoreWebView2FileSystemHandlePermission.ReadOnly)).ToList();
+                                    int firstId=inputs.Length;
+                                    inputs=inputs.Concat(files).ToArray();
+                                    core.PostWebMessageAsJson(json.Serialize(new{id,made,firstId}),handles);
+                                }catch{Send(new{id,made});}
+                                return;
+                            }
+                            result=await Task.Run(()=>FileTools.Rename(selected,q.sizes,q.times,q.name,root,floor,cancel.Token,report));
+                            // Give the UI a read-only reference to the committed result. Never accept an arbitrary path from JS.
+                            var published=Path.Combine(original?Path.GetDirectoryName(selected[0]):root,result);
+                            try{
+                                var handle=env.CreateWebFileSystemFileHandle(published,CoreWebView2FileSystemHandlePermission.ReadOnly);
+                                int fileId=inputs.Length;
+                                inputs=inputs.Concat(new[]{published}).ToArray();
+                                core.PostWebMessageAsJson(json.Serialize(new{id,result,fileId}),new List<object>{handle});
+                                return;
+                            }catch{ /* Saving succeeded even if the result cannot be re-imported. */ }
+                        }finally{
+                            cancel.Dispose();cancel=null;
+                            if(closing)Close();
+                        }
+                        break;
+                    case "inspect":
+                    case "unpack":
+                        if(output!=null || q.sub)throw new IOException("写入状态错误。");
+                        var sources=q.inputIds==null?e.AdditionalObjects.Cast<CoreWebView2File>().Select(f=>f.Path).ToArray():
+                            q.inputIds.Select(i=>inputs[i]).ToArray();
+                        string directory=q.op=="inspect"?null:OutputRoot(q);
+                        var updates=new Progress<object>(value=>Send(new{id,progress=value}));
+                        var fix=tail==null?null:tail.ToArray();
+                        if(tail!=null){tail.Dispose();tail=null;}
+                        if(q.password!=null && (q.password.Length>512 || q.password.Contains("\0")))throw new IOException("密码长度或格式无效。");
+                        cancel=new CancellationTokenSource();
+                        direct=new Work(cancel.Token){Notify=((IProgress<object>)updates).Report};
+                        try{
+                            var completed=await Task.Run(()=>{
+                                Seven.Load(Boot.Home,sevenDll.Value);
+                                using(var input=new PackageSource{Name=Archive(q),Format=q.format,Start=q.start,Length=q.size,
+                                    Volumes=q.volumes,Password=q.password,Tail=fix}){
+                                    input.Open(sources,q.sizes,q.times);
+                                    return Extractor.Run(input,direct,directory,q.reserve,q.nested);
+                                }
+                            });
+                            Send(new{id,result=completed});
+                        }finally{
+                            q.password=null;direct.Dispose();direct=null;
+                            cancel.Dispose();cancel=null;
+                            if(closing)Close();
+                        }
+                        return;
                     case "choose":
                         var folder=Choose();
                         if(folder!=null){
@@ -250,6 +368,7 @@ namespace PackLens {
                             q.inputIds.Select(i=>inputs[i]).ToArray();
                         if(paths.Length==0 || paths.Any(String.IsNullOrWhiteSpace))throw new IOException("无法获取源文件，请重新导入。");
                         var target=OutputRoot(q);var name=Archive(q);
+                        if(q.op=="copy")CheckOutput(target,q);
                         var progress=new Progress<long>(value=>Send(new{id,progress=value}));
                         cancel=new CancellationTokenSource();
                         try {
@@ -264,6 +383,7 @@ namespace PackLens {
                     case "asset":
                         if(output!=null)throw new IOException("上个文件未关闭。");
                         var dest=OutputRoot(q);
+                        CheckOutput(dest,q);
                         string leaf;
                         if(q.sub){
                             if(q.size<0 || q.size>128L*1024*1024)throw new IOException("超出单项限制。");

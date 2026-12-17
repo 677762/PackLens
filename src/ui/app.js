@@ -1,3 +1,5 @@
+import { mountModules } from './modules.js';
+import { directControls, phaseNames } from './direct.js';
 import { openSession } from '../engine/client.js';
 import { planSelection, extractSelection, zipSink } from '../export/batch.js';
 import { readableName, limits } from '../core/policy.js';
@@ -9,7 +11,7 @@ import { groupInputs } from '../volumes/groups.js';
 import { $, node, icon, bytes, category, eligible, Explorer } from './explorer.js';
 import { desktop, saveAsset, canWrite, choose, outputLabel, reveal, connect, scan, dropped, restoreWriter, extractionFolder } from './platform.js';
 
-let visit=0;
+let visit=0,modules;
 let jobs=[],active=null,control,previewControl,url,saved,deep=false,focusError=null;
 const states={ready:'已识别',writing:'写入中',queued:'排队中',saved:'已保存',requested:'已请求下载',
   failed:'写入失败',cancelled:'已取消',unavailable:'待检查'};
@@ -35,8 +37,8 @@ async function run(action){
   control=new AbortController();
   previewControl?.abort();explorer.cancel();
   document.body.classList.add('busy');
-  for(const id of ['choose','folder','quick','deep','browse','example','target','all','retry','report'])$(id).disabled=true;
-  for(const el of document.querySelectorAll('main'))el.inert=true;
+  for(const id of ['choose','folder','quick','deep','browse','example','target','all','retry','report','unpack','disks'])$(id).disabled=true;
+  for(const id of ['workspace','importBar','modules'])$(id).inert=true;
   $('cancel').hidden=false;$('cancel').disabled=false;
   focusError=null;
   try {await action(control.signal);}
@@ -47,10 +49,10 @@ async function run(action){
     control=null;
     document.body.classList.remove('busy');
     $('meter').hidden=$('cancel').hidden=true;
-    for(const id of ['choose','folder','quick','deep','browse','example','target','all','retry','report'])$(id).disabled=false;
-    document.querySelector('main').inert=false;
+    for(const id of ['choose','folder','quick','deep','browse','example','target','all','retry','report','unpack','disks'])$(id).disabled=false;
+    for(const id of ['workspace','importBar','modules'])$(id).inert=false;
     if(focusError?.ask)display(focusError);
-    selection();renderJobs();targetInfo();
+    selection();renderJobs();targetInfo();modules?.refresh();
   }
 }
 function blank(text='选择资源以预览'){
@@ -75,9 +77,10 @@ function reset(){
   $('title').textContent='资源管理';$('title').title='';
   $('facts').replaceChildren();$('logs').replaceChildren();
   for(const id of ['issue','itemName','itemMeta','proof'])$(id).textContent='';
-  blank();explorer.attach(null);renderJobs();status();targetInfo();
+  blank();explorer.attach(null);renderJobs();status();targetInfo();modules?.refresh();
 }
 function taskLabel(t){
+  if(t.direct)return [phaseNames[t.direct.state],t.state?states[t.state]:''].filter(Boolean).join(' · ');
   if(t.ask)return (t.state?states[t.state]+' · ':'')+'待解锁';
   if(t.state)return states[t.state];
   if(!t.archive)return t.hint?'仅识别':'未识别';
@@ -96,7 +99,7 @@ function renderJobs(){
   }
   const frag=document.createDocumentFragment();
   for(const t of jobs){
-    const b=node('button',undefined,'task'+(!t.archive||t.error?' warn':''));
+    const b=node('button',undefined,'task'+(!t.archive||t.error||t.direct?.error?' warn':''));
     b.title=t.path;b.setAttribute('aria-pressed',t===active);
     const label=node('span',t.label);
     label.append(node('small',jobDescription(t)));
@@ -116,7 +119,7 @@ function selection(){
   $('chosen').textContent='已选 '+count+' 项 · '+bytes(size);
   $('folderSave').disabled=$('extract').disabled=$('clear').disabled=!count;
   const ready=jobs.filter(t=>t.archive && !t.archive.uncertain && !t.archive.nested);
-  $('all').disabled=!ready.length||!!control;
+  $('unpack').disabled=$('all').disabled=!ready.length||!!control;
   $('restorable').textContent=ready.length+' 个可批量还原';
   $('retry').hidden=!jobs.some(t=>t.state==='failed'||t.state==='cancelled');
   explorer.sync();
@@ -130,18 +133,20 @@ function facts(t){
   ];
   if(t.group.kind!=='single')values.push(['分卷',t.group.files.length+' 卷']);
   if(a){
+    if(desktop&&!a.uncertain&&!a.nested)values.push(['直接解包','可预检']);
     if(a.nested)values.push(['嵌套关系','已包含在外层包，单独还原']);
     if(a.carrier)values.push(['前置数据',a.carrier]);
     values.push(['起始偏移',a.start.toLocaleString()+' B'],['结束位置（不含）',a.uncertain?'未验证':a.end.toLocaleString()+' B'],
       ['还原大小',bytes(archiveBytes(a))],['完整性',a.uncertain?'仅确认起始头':'结构通过'],['输出',t.output||a.name]);
   }
+  if(t.direct?.output)values.push(['解包目录',t.direct.output],['已解包',bytes(t.direct.bytes)]);
   $('facts').replaceChildren(...values.flatMap(([k,v])=>[node('dt',k),node('dd',v)]));
   $('proof').textContent=a?.proof||'未找到可验证的完整压缩包。';
   $('restore').hidden=!a;
   $('restore').lastChild.textContent=a?.volumes?'保存全套分卷':a?.uncertain?'另存未验证副本':'还原整个压缩包';
 }
 function notice(t){
-  $('issue').textContent=[t.issue,t.error].filter(Boolean).join(' ');
+  $('issue').textContent=[t.issue,t.error,t.direct?.error].filter(Boolean).join(' ');
   $('notice').hidden=!$('issue').textContent&&!t.ask;
   $('password').hidden=!t.ask;
 }
@@ -151,7 +156,7 @@ function display(t){
   $('pass').value='';$('welcome').hidden=$('formats').hidden=true;
   $('metadata').hidden=false;$('rescan').hidden=t.group.kind!=='single';
   $('title').textContent=t.label;$('title').title=t.path;
-  notice(t);facts(t);blank();explorer.attach(t);renderJobs();
+  notice(t);facts(t);blank();explorer.attach(t);renderJobs();modules?.refresh();
 }
 function ask(t,issue){t.ask=true;t.issue=issue;t.password='';t.chosen.clear();if(t===active){notice(t);facts(t);}}
 function autoIndex(t,signal){
@@ -316,6 +321,10 @@ function showReport(){
     if(t.error || !a)title.className='failure';
     line.append(title,node('small',a?a.format+' · '+bytes(archiveBytes(a))+' · ['+a.start+', '+(a.uncertain?'?':a.end)+') · '+a.proof:'未确认完整容器'));
     if(t.output||t.error||t.issue)line.append(node('small',[t.output,t.error,t.issue].filter(Boolean).join(' · ')));
+    if(t.direct){
+      const d=t.direct;
+      line.append(node('small',[phaseNames[d.state],d.output,d.count?d.count+' 项 · '+bytes(d.bytes):'',d.error].filter(Boolean).join(' · '),d.error?'failure':''));
+    }
     logs.append(line);
   }
   $('results').showModal();
@@ -374,7 +383,7 @@ $('reset').onclick=reset;
 $('browse').onclick=$('choose').onclick=()=>$('picker').click();
 $('folder').onclick=()=>$('folderPick').click();
 for(const id of ['picker','folderPick'])$(id).onchange=e=>{
-  const files=Array.from(e.target.files);e.target.value='';add(files);
+  const files=Array.from(e.target.files);e.target.value='';if(files.length)run(s=>modules.add(files,s));
 };
 $('example').onclick=async()=>{
   const data=Uint8Array.from(atob($('fixture').textContent.trim()),c=>c.charCodeAt(0));
@@ -394,17 +403,40 @@ function theme(light){
 }
 try{theme(localStorage.getItem('packlens-theme')==='light');}catch{}
 $('theme').onclick=()=>theme(!document.documentElement.classList.contains('light'));
-window.addEventListener('dragover',e=>{e.preventDefault();if(!control)$('drop').hidden=false;});
+window.addEventListener('dragover',e=>{e.preventDefault();if(!control&&!document.querySelector('dialog[open]'))$('drop').hidden=false;});
 window.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').hidden=true;});
 window.addEventListener('drop',e=>{
   e.preventDefault();$('drop').hidden=true;
-  run(async signal=>{progress('正在读取文件列表…');await importItems(await dropped(e.dataTransfer,signal),signal);});
+  if(document.querySelector('dialog[open]'))return;
+  run(async signal=>{
+    progress('正在读取文件列表…');
+    const input=await dropped(e.dataTransfer,signal);
+    signal.throwIfAborted();
+    if(!input.length)throw Error('没有可读取的文件，空文件夹不会导入。');
+    await modules.add(input,signal);
+  });
 });
 window.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&control)control.abort();
+  if(e.key==='Escape'&&control&&!$('directDlg').open)control.abort();
   if(control||document.querySelector('dialog[open]'))return;
   if(e.ctrlKey&&e.key==='o'){e.preventDefault();$('choose').click();}
-  if(e.ctrlKey&&e.key==='f'&&active?.session){e.preventDefault();$('query').focus();}
+  if(e.ctrlKey&&e.key==='f'&&modules.active().scan&&active?.session){e.preventDefault();$('query').focus();}
 });
 reset();
+modules=mountModules({run,status,progress,busy:()=>!!control},{
+  id:'analyze',title:'解压分析',icon:'scan',panel:'analyzePane',scan:true,importItems,
+  current:()=>active&&!active.memory&&active.group.kind==='single'?active.file:null,
+  leave:()=>{previewControl?.abort();explorer.cancel();},
+  renamed(old){
+    if(!jobs.some(t=>t.file===old))return;
+    jobs=jobs.filter(t=>t.file!==old);
+    if(!jobs.length)reset();
+    else if(active?.file===old)display(jobs[0]);
+    else renderJobs();
+  }
+});
 connect(add,status);
+directControls(()=>modules.active().scan?jobs:[],run,status,()=>{
+  if(active){facts(active);notice(active);}
+  renderJobs();
+});

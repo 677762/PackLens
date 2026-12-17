@@ -1,0 +1,4 @@
+{"GiB":1,"inputBytes":1073743317,"bytes":1073741824,"elapsedMs":2025,"peakWorkingSet":27688960,"sha256":"49bc20df15e412a64472421e13fe86ff1c5165e18b2afccf160d4dc19fe68a14"}
+{"GiB":5,"inputBytes":5368710613,"bytes":5368709120,"elapsedMs":10649,"peakWorkingSet":27684864,"sha256":"7f06c62352aebd8125b2a1841e2b9e1ffcbed602f381c3dcb3200200e383d1d5"}
+{"GiB":50,"inputBytes":53687092693,"bytes":53687091200,"elapsedMs":146610,"peakWorkingSet":27648000,"sha256":"ab743e145f643a1f6237b7390baf2e6edc71d83997f5bf4ed40d975fb50ba423"}
+{"GiB":100,"inputBytes":107374183893,"bytes":107374182400,"elapsedMs":413238,"peakWorkingSet":27983872,"sha256":"f0b14a8da7f1c48a0846647a078b97956edd8df451a62fc4b466879aa24d4fd7"}

@@ -54,12 +54,19 @@ namespace PackLens {
             temp=Path.Combine(dir,".packlens-"+Guid.NewGuid().ToString("N")+".partial");
             stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,FileOptions.SequentialScan);
         }
-        public void Write(byte[] data,int count){
+        public void Write(byte[] data,int count){Write(data,0,count);}
+        internal void Write(byte[] data,int offset,int count){
             if(count>expected-stream.Position)throw new IOException("写入大小超出预期。");
-            stream.Write(data,0,count);
+            stream.Write(data,offset,count);
         }
-        public string Commit(){
-            if(stream.Position!=expected)throw new IOException("写入长度不符。");
+        public string Commit(){return Publish(expected);}
+        // Compressed length is unknown until ZipArchive writes the central directory.
+        internal string CommitPackage(){
+            if(stream.Position<22||stream.Position>expected)throw new IOException("压缩包写入长度异常。");
+            return Publish(stream.Position);
+        }
+        string Publish(long actual){
+            if(stream.Position!=actual)throw new IOException("写入长度不符。");
             stream.Flush(true);stream.Dispose();stream=null;
             CheckDirectory(parent);
             var ext=Path.GetExtension(name);

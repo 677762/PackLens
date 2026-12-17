@@ -16,7 +16,22 @@
     await wait(()=>idle()&&$('jobs').querySelector('.task'));
     log.push($('facts').innerText);
     await press('target');
-    if($('facts').textContent.includes('GiB')){
+    if($('jobCount').textContent==='1' && $('jobs').innerText.includes('locked.7z')){
+      $('unpack').click();
+      const field=()=>$('directList').querySelector('input[type=password]');
+      await wait(()=>field());
+      const input=field();
+      check($('directStart').disabled,'locked archive');
+      input.value='bad-password';input.form.requestSubmit();
+      await wait(()=>field() && field()!==input);
+      check($('directStart').disabled,'wrong password');
+      field().value='test-code';field().form.requestSubmit();
+      await wait(()=>!$('directStart').disabled);
+      $('directStart').click();await wait(()=>$('directStop').textContent==='完成');
+      check(status().includes('已解包 1 份'),'password retry');
+      log.push(status());$('directStop').click();await wait(idle);
+      $('report').click();await press('exportReport');
+    }else if($('facts').textContent.includes('GiB')){
       $('restore').click();
       await wait(()=>status().includes('%')&&!status().includes('0 /')&&!idle());
       $('cancel').click();await wait(idle);
@@ -41,6 +56,31 @@
       await press('download');check(status().includes('已保存'),'image');
       $('report').click();log.push($('logs').innerText);
       await press('exportReport');check(status().includes('已保存'),'JSON');
+      $('disks').click();
+      await wait(()=>$('directDlg').open&&!$('directStart').disabled);
+      check($('driveList').children.length>0,'drives');
+      check($('directList').querySelectorAll('input:checked').length===4,'native plan');
+      const floor=$('otherFloor');
+      floor.value='100000';floor.dispatchEvent(new Event('input'));
+      check($('directStart').disabled,'disk reserve');
+      $('directStop').click();await wait(idle);
+      await press('restore');
+      check(status().includes('失败 1'),'restore reserve');
+      $('disks').click();
+      await wait(()=>$('directDlg').open && $('directList').querySelectorAll('input:checked').length===4);
+      floor.value='20';floor.dispatchEvent(new Event('input'));
+      await wait(()=>!$('directStart').disabled);
+      check(!$('directStart').disabled,'restored capacity');
+      $('directStop').click();await wait(idle);
+      $('unpack').click();
+      await wait(()=>$('directStop').textContent==='完成' && $('directDlg').open);
+      log.push($('directList').innerText,status());
+      check(status().includes('已解包 4 份'),'direct');
+      $('directStop').click();await wait(idle);
+      check(!$('directDlg').open,'dialog closed');
+      $('report').click();
+      check($('logs').innerText.includes('已解包'),'unpack log');
+      await press('exportReport');
     }
     window.chrome.webview.postMessage({op:'qa',data:JSON.stringify({ok:true,log})});
   }catch(e){
